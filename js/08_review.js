@@ -34,18 +34,27 @@ const Review = {
     const recapture = c.moves({ verbose: true }).some(x => x.to === ply.to && x.captured);
     return !recapture;
   },
+  /** Win% loss bands (mover's win% before minus after). The top engine move, or a loss under 2, is Best.
+      Excellent < 5, Good < 10, Inaccuracy < 20, Mistake < 30, otherwise Blunder.
+      Brilliant: the engine's only top move, a real sacrifice, and the mover stays at least 45 win% (and was under 97).
+      Great: the top move is at least 18 win% better than the second line (staying above 40), or it turns a position under 35 into one of at least 50.
+      Missing a forced mate (mate score before, not the mating move, and not still mating) is always a Blunder. */
   classify(ply, before, after, idx, game) {
-    // before/after: {score (White POV), best (uci), second (White POV score|null)}
-    const mover = ply.color, sign = mover === 'w' ? 1 : -1;
+    const mover = ply.color;
     const wb = mover === 'w' ? this.winPct(before.score) : 100 - this.winPct(before.score);
     const wa = mover === 'w' ? this.winPct(after.score) : 100 - this.winPct(after.score);
     const loss = Math.max(0, wb - wa);
     const acc = this.moveAccuracy(loss);
     const legalCount = new Chess(ply.fenBefore).moves().length;
     if (legalCount === 1) return { cls: 'forced', loss, acc: 100 };
-    if (idx < 20 && Openings.lookupFen(ply.fenAfter) && loss < 10) return { cls: 'book', loss, acc: Math.max(acc, 90) };
+    if (idx < 20 && typeof Openings !== 'undefined' && Openings.lookupFen(ply.fenAfter) && loss < 10) return { cls: 'book', loss, acc: Math.max(acc, 90) };
+    const mateFor = (s) => s && s.type === 'mate' && ((mover === 'w' && s.value > 0) || (mover === 'b' && s.value < 0));
+    if (mateFor(before.score) && before.best && before.best !== ply.uci && !mateFor(after.score)) {
+      const hard = Math.max(loss, 30);
+      return { cls: 'blunder', loss: hard, acc: this.moveAccuracy(hard) };
+    }
     if (after.terminal === 'mate') return { cls: 'best', loss: 0, acc: 100 };
-    const isBest = before.best === ply.uci || loss < 0.6;
+    const isBest = before.best === ply.uci || loss < 2;
     let cls;
     if (isBest) {
       cls = 'best';
@@ -54,17 +63,35 @@ const Review = {
       else if (secondWin !== null && before.best === ply.uci && wb - secondWin >= 18 && wa >= 40) cls = 'great';
       else if (wb < 35 && wa >= 50 && before.best === ply.uci) cls = 'great';
     }
-    else if (loss < 5) cls = 'good';
-    else if (loss < 10) cls = 'inaccuracy';
-    else if (loss < 20) cls = 'mistake';
+    else if (loss < 5) cls = 'excellent';
+    else if (loss < 10) cls = 'good';
+    else if (loss < 20) cls = 'inaccuracy';
+    else if (loss < 30) cls = 'mistake';
     else cls = 'blunder';
-    // mate-related corrections: missing a forced mate while still winning big is at most a mistake
-    if ((cls === 'blunder') && wa > 85) cls = 'inaccuracy';
-    void sign;
+    if (cls === 'blunder' && wa > 85) cls = 'inaccuracy';
     return { cls, loss, acc };
   },
+  speedOf(name) { return name === 'deep' ? { depth: 14, movetime: 700, id: 'deep' } : { depth: 8, movetime: 220, id: 'fast' }; },
+  cacheKey(game, speed) { return (speed || 'fast') + '|' + game.startFen + '|' + game.plies.map(p => p.uci).join(' '); },
+  cacheGet(key) {
+    try {
+      const all = JSON.parse(SafeStorage.getItem('chessmaster_review_v1') || '{}');
+      return all[key] || null;
+    } catch (_) { return null; }
+  },
+  cacheSet(key, review) {
+    try {
+      const all = JSON.parse(SafeStorage.getItem('chessmaster_review_v1') || '{}');
+      const slim = { evals: review.evals.map(e => ({ score: e.score, best: e.best, second: e.second, terminal: e.terminal, pv: (e.pv || []).slice(0, 6) })), moves: review.moves, accuracy: review.accuracy, counts: review.counts, fenKey: review.fenKey, speed: review.speed };
+      all[key] = slim;
+      const keys = Object.keys(all);
+      while (keys.length > 12) delete all[keys.shift()];
+      SafeStorage.setItem('chessmaster_review_v1', JSON.stringify(all));
+    } catch (_) { }
+  },
   /** Run engine over every position; reports progress; returns review object or null if cancelled. */
-  async run(game, { onProgress, token } = {}) {
+  async run(game, { onProgress, token, speed } = {}) {
+    const pace = this.speedOf(speed);
     const n = game.length; const evals = new Array(n + 1);
     await Engines.analyst.init();
     Engines.analyst.cancelAll();
@@ -74,7 +101,7 @@ const Review = {
       if (c.in_checkmate()) evals[i] = { score: { type: 'mate', value: turn === 'w' ? -1 : 1 }, best: null, second: null, terminal: 'mate' };
       else if (c.in_stalemate() || c.insufficient_material()) evals[i] = { score: { type: 'cp', value: 0 }, best: null, second: null, terminal: 'draw' };
       else {
-        const r = await Engines.analyst.search({ fen, depth: CFG.REVIEW_DEPTH, movetime: CFG.REVIEW_MOVETIME, multipv: 2 });
+        const r = await Engines.analyst.search({ fen, depth: pace.depth, movetime: pace.movetime, multipv: 2 });
         if (token && token.cancelled) return null;
         if (r.cancelled && !(r.lines && r.lines.length)) return null;
         const l1 = r.lines[0], l2 = r.lines[1];
@@ -89,7 +116,7 @@ const Review = {
       moves.push({ ...res, best: evals[i - 1].best, bestSan: this.uciToSan(ply.fenBefore, evals[i - 1].best) });
       acc[ply.color].push(res.acc); counts[ply.color][res.cls] = (counts[ply.color][res.cls] || 0) + 1;
     }
-    return { evals, moves, accuracy: { w: this.aggregate(acc.w), b: this.aggregate(acc.b) }, counts, fenKey: game.startFen + '|' + game.plies.map(p => p.uci).join(' ') };
+    return { evals, moves, accuracy: { w: this.aggregate(acc.w), b: this.aggregate(acc.b) }, counts, speed: pace.id, fenKey: game.startFen + '|' + game.plies.map(p => p.uci).join(' ') };
   },
   uciToSan(fen, uci) { if (!uci) return null; try { const c = new Chess(fen); const m = c.move(Rules.parseUci(uci)); return m ? m.san : null; } catch (_) { return null; } }
 };

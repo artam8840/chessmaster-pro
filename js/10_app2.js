@@ -5,26 +5,41 @@
     if (this.view === 'play' && !this.P.over) { toast(t('reviewOnlyOver')); return; }
     if (!c.game.length) { toast(t('reviewNeedMoves')); return; }
     if (this.reviewing) { toast(t('reviewBusy')); return; }
-    const key = c.game.startFen + '|' + c.game.plies.map(p => p.uci).join(' ');
-    if (c.review && c.review.fenKey === key) { this.goToPly(0); return; }
+    const speed = (Store.data.settings && Store.data.settings.reviewSpeed) === 'deep' ? 'deep' : 'fast';
+    const key = Review.cacheKey(c.game, speed);
+    const cached = Review.cacheGet(key);
+    if (cached) { c.review = cached; c.reviewProgress = 1; toast(t('reviewDone')); if (this.ctx() === c) this.refresh(false); return cached; }
+    if (c.review && c.review.fenKey === key.split('|').slice(1).join('|') && c.review.speed === speed) { this.refresh(false); return c.review; }
     const token = { cancelled: false }; this.reviewToken = token; this.reviewing = true; c.review = null; c.reviewProgress = 0;
     ++this.evalGen;
     this.renderGamePanel();
     const game = c.game.clone();
-    const res = await Review.run(game, { token, onProgress: (f, i, ev) => { if (token.cancelled) return; c.reviewProgress = f; const bar = document.getElementById('rv-progress'); if (bar) bar.style.width = Math.round(f * 100) + '%'; if (this.ctx() === c && c.viewPly === i) this.setEvalBar(ev.score); } });
-    if (token.cancelled || this.reviewToken !== token) return;
+    const res = await Review.run(game, { token, speed, onProgress: (f, i, ev) => { if (token.cancelled) return; c.reviewProgress = f; const bar = document.getElementById('rv-progress'); if (bar) bar.style.width = Math.round(f * 100) + '%'; if (this.ctx() === c && c.viewPly === i) this.setEvalBar(ev.score); } });
+    if (token.cancelled || this.reviewToken !== token) return null;
     this.reviewing = false; this.reviewToken = null;
-    if (!res) { this.renderGamePanel(); return; }
-    const nowKey = c.game.startFen + '|' + c.game.plies.map(p => p.uci).join(' ');
-    if (nowKey !== res.fenKey) { this.renderGamePanel(); return; } // game changed while reviewing
-    c.review = res; toast(t('reviewDone'));
+    if (!res) { this.renderGamePanel(); return null; }
+    const nowKey = Review.cacheKey(c.game, speed);
+    if (nowKey !== speed + '|' + res.fenKey) { this.renderGamePanel(); return null; }
+    c.review = res; Review.cacheSet(nowKey, res); toast(t('reviewDone'));
     if (this.ctx() === c) { c.viewPly = Math.min(c.viewPly, c.game.length); this.refresh(false); }
+    return res;
+  },
+  retryReviewedMove() {
+    const c = this.ctx();
+    if (!c || !c.game || c.viewPly < 1) return;
+    const back = c.viewPly - 1;
+    if (this.view === 'analysis') { this.goToPly(back); return; }
+    const g = c.game.clone(); g.truncate(back);
+    this.loadIntoAnalysis(g, t('retryMove'));
+    this.refresh(false);
   },
   reviewArrow() {
-    const c = this.ctx(); if (!c.review || this.view === 'puzzles' || c.viewPly < 1) return [];
-    const m = c.review.moves[c.viewPly - 1]; if (!m || !m.best) return [];
-    if (['inaccuracy', 'mistake', 'blunder'].includes(m.cls)) return [{ from: m.best.slice(0, 2), to: m.best.slice(2, 4), color: '#5fae3c' }];
-    return [];
+    if (this._showBest === false) return [];
+    const c = this.ctx(); if (!c.review || this.view === 'puzzles') return [];
+    const ev = c.review.evals[c.viewPly];
+    const uci = ev && ev.best;
+    if (!uci || uci.length < 4) return [];
+    return [{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: '#5fae3c' }];
   },
   applyReviewOverlay() {
     const c = this.ctx();
@@ -38,12 +53,13 @@
     if (this.view === 'puzzles') { wrap.classList.add('hidden'); return; }
     if (this.reviewing && this.reviewToken && this.ctx() === c && c.reviewProgress !== undefined && !c.review) {
       wrap.classList.remove('hidden');
-      wrap.innerHTML = `<div class="review-box"><div style="font-weight:800;display:flex;gap:8px;align-items:center"><div class="spinner" style="width:18px;height:18px;border-width:3px"></div>${esc(t('reviewing'))}</div><div class="progress"><div id="rv-progress" style="width:${Math.round((c.reviewProgress || 0) * 100)}%"></div></div></div>`;
+      wrap.innerHTML = `<div class="review-box"><div style="font-weight:800;display:flex;gap:8px;align-items:center;justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span class="spinner" style="width:18px;height:18px;border-width:3px"></span>${esc(t('reviewing'))}</span><button type="button" class="btn btn-sec btn-sm" id="rv-cancel">${esc(t('cancelReview'))}</button></div><div class="progress"><div id="rv-progress" style="width:${Math.round((c.reviewProgress || 0) * 100)}%"></div></div></div>`;
+      const cancel = document.getElementById('rv-cancel'); if (cancel) cancel.addEventListener('click', () => this.cancelReview());
       return;
     }
     if (!c.review) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
     const R = c.review; wrap.classList.remove('hidden');
-    const order = ['brilliant', 'great', 'best', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
+    const order = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
     const rows = order.map(k => `<tr><td class="mono">${R.counts.w[k] || 0}</td><td><span class="cn">${badgeSVG(k)}${esc(t('c_' + k))}</span></td><td class="mono">${R.counts.b[k] || 0}</td></tr>`).join('');
     // eval graph
     const n = R.evals.length; const W = 300, H = 70;
@@ -55,14 +71,19 @@
     if (c.viewPly > 0 && R.moves[c.viewPly - 1]) {
       const m = R.moves[c.viewPly - 1], p = c.game.plies[c.viewPly - 1];
       const bad = ['inaccuracy', 'mistake', 'blunder'].includes(m.cls);
-      note = `<div class="review-note">${badgeSVG(m.cls)}<span><b>${esc(p.san)}</b> ${LANG === 'fa' ? '' : esc(['best', 'brilliant', 'great'].includes(m.cls) ? 'is' : 'is')} ${esc(t('c_' + m.cls))}${bad && m.bestSan ? ` — ${esc(t('bestWas'))} <b style="color:var(--green)">${esc(m.bestSan)}</b>` : ''}</span></div>`;
+      const pv = ((R.evals[c.viewPly - 1] && R.evals[c.viewPly - 1].pv) || []).slice(0, 6).join(' ');
+      note = `<div class="review-note">${badgeSVG(m.cls)}<span><b>${esc(p.san)}</b> ${esc(t('c_' + m.cls))}${bad && m.bestSan ? ` — ${esc(t('bestWas'))} <b style="color:var(--green)">${esc(m.bestSan)}</b>` : ''}${pv ? `<div class="engine-line">${esc(t('engineLine'))}: <span class="mono ltr">${esc(pv)}</span></div>` : ''}</span></div><button type="button" class="btn btn-sec btn-sm" id="rv-retry">${esc(t('retryMove'))}</button>`;
     }
+    const showBest = this._showBest !== false;
     wrap.innerHTML = `<div class="review-box">
       <div class="acc-row"><div class="acc w"><div class="v mono">${R.accuracy.w ?? '—'}</div><div class="n">${esc(t('accuracy'))} · ${esc(t('whiteAcc'))}</div></div><div class="acc b"><div class="v mono">${R.accuracy.b ?? '—'}</div><div class="n">${esc(t('accuracy'))} · ${esc(t('blackAcc'))}</div></div></div>
       <svg class="graph" id="rv-graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${area}" fill="#fff"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="#888" stroke-width=".6" stroke-dasharray="3 3"/>${dots}<line x1="${mx}" y1="0" x2="${mx}" y2="${H}" stroke="#81b64c" stroke-width="1.6"/></svg>
+      <label class="toggle" style="padding:0;font-size:.82rem"><span>${esc(t('showBest'))}</span><input type="checkbox" id="chk-review-arrow"${showBest ? ' checked' : ''}></label>
       ${note}
-      <details><summary style="cursor:pointer;font-size:.82rem;color:var(--muted);font-weight:700">${esc(t('gameReview'))}</summary><table class="cls-table">${rows}</table></details></div>`;
+      <details open><summary style="cursor:pointer;font-size:.82rem;color:var(--muted);font-weight:700">${esc(t('gameReview'))}</summary><table class="cls-table">${rows}</table></details></div>`;
     $('rv-graph').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); this.goToPly(Math.round((e.clientX - r.left) / r.width * (n - 1))); });
+    const retry = document.getElementById('rv-retry'); if (retry) retry.addEventListener('click', () => this.retryReviewedMove());
+    const arrow = document.getElementById('chk-review-arrow'); if (arrow) arrow.addEventListener('change', () => { this._showBest = arrow.checked; this.applyReviewOverlay(); });
   },
 
   /* ---------- ANALYSIS ---------- */
@@ -260,7 +281,7 @@
     }).join('');
     this.renderChart();
     const tb = $('recent-body');
-    tb.innerHTML = d.recent.length ? d.recent.map((g, i) => `<tr><td style="font-weight:700">${esc(g.opp)}</td><td><span class="res ${g.res}">${esc(t(g.res === 'W' ? 'win' : g.res === 'L' ? 'loss' : 'draw'))}</span></td><td class="mono hide-m">${esc(g.tc)}</td><td class="mono">${g.delta === null || g.delta === undefined ? '—' : g.delta >= 0 ? `<span class="dpos">+${g.delta}</span>` : `<span class="dneg">${g.delta}</span>`}</td><td class="mono hide-m" style="color:var(--dim)">${esc(g.date)}</td><td><button class="btn btn-sec btn-sm" data-recent="${i}">${esc(t('review'))}</button></td></tr>`).join('')
+    tb.innerHTML = d.recent.length ? d.recent.map((g, i) => `<tr><td style="font-weight:700">${esc(g.opp)}</td><td><span class="res ${g.res}">${esc(t(g.res === 'W' ? 'win' : g.res === 'L' ? 'loss' : 'draw'))}</span></td><td class="mono hide-m">${esc(g.tc)}</td><td class="mono">${g.delta === null || g.delta === undefined ? '—' : g.delta >= 0 ? `<span class="dpos">+${g.delta}</span>` : `<span class="dneg">${g.delta}</span>`}</td><td class="mono hide-m" style="color:var(--dim)">${esc(g.date)}</td><td><button class="btn btn-sec btn-sm" data-recent="${i}">${esc(t('analyzeGame'))}</button></td></tr>`).join('')
       : `<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:20px">${esc(t('noGames'))}</td></tr>`;
   },
   chartCat: 'rapid',
@@ -287,7 +308,7 @@
       const tc = e.target.closest('#panel-setup [data-tc]'); if (tc) { Store.data.setup.tc = tc.dataset.tc; Store.save(); this.renderSetup(); return; }
       const th = e.target.closest('[data-theme]'); if (th) { this.setTheme(th.dataset.theme); return; }
       const ps = e.target.closest('[data-pieces]'); if (ps) { this.setPieces(ps.dataset.pieces); return; }
-      const rc = e.target.closest('[data-recent]'); if (rc) { const g = Store.data.recent[+rc.dataset.recent]; const gs = new GameState(); if (g && gs.loadPgn(g.pgn)) { this.loadIntoAnalysis(gs); this.A.viewPly = 0; this.refresh(false); } else toast(t('invalidPgn')); return; }
+      const rc = e.target.closest('[data-recent]'); if (rc) { const g = Store.data.recent[+rc.dataset.recent]; const gs = new GameState(); if (g && gs.loadPgn(g.pgn)) { this.loadIntoAnalysis(gs, g.opp || t('analyzeGame')); this.A.viewPly = gs.length; this.refresh(false); this.startReview(); } else toast(t('invalidPgn')); return; }
       const ct = e.target.closest('#chart-tabs [data-ct]'); if (ct) { this.chartCat = ct.dataset.ct; this.renderChart(); return; }
       const io = e.target.closest('#io-seg [data-io]'); if (io) { this.setIOTab(io.dataset.io); return; }
       const rcard = e.target.closest('[data-rc]'); if (rcard) { if (rcard.dataset.rc === 'puzzles') this.show('puzzles'); else { const map = { bullet: '60,0', blitz: '180,2', rapid: '600,0' }; Store.data.setup.tc = map[rcard.dataset.rc]; Store.save(); this.renderSetup(); this.showSetup(); } return; }
@@ -304,6 +325,11 @@
     on('nav-first', () => this.goToPly(0)); on('nav-prev', () => this.step(-1)); on('nav-next', () => this.step(1)); on('nav-last', () => this.goToPly(this.ctx().game.length));
     on('act-takeback', () => this.takeback()); on('act-hint', () => this.hint()); on('act-draw', () => this.offerDraw()); on('act-resign', () => this.resign());
     on('act-review', () => this.startReview());
+    const rsp = document.getElementById('review-speed');
+    if (rsp) {
+      rsp.value = Store.data.settings.reviewSpeed === 'deep' ? 'deep' : 'fast';
+      rsp.addEventListener('change', () => { Store.data.settings.reviewSpeed = rsp.value === 'deep' ? 'deep' : 'fast'; Store.save(); });
+    }
     on('act-new', () => { if (this.view === 'analysis') { this.loadIntoAnalysis(new GameState()); } else this.showSetup(); });
     on('an-import', () => this.openIO('import'));
     on('an-hint', () => { $('chk-bestarrow').checked = true; this.lastEval = null; this.scheduleEval(); });

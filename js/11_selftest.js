@@ -172,7 +172,17 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
   });
   await test('Review model: win% and accuracy curve', () => {
     assert(Math.abs(Review.winPct({ type: 'cp', value: 0 }) - 50) < 1e-9); assert(Review.winPct({ type: 'mate', value: 3 }) === 100); assert(Review.moveAccuracy(0) > 99.9 && Review.moveAccuracy(40) < 20);
-    const sac = { piece: 'q', color: 'w', to: 'h7', fenAfter: 'r1b2rk1/pp3ppQ/2n5/8/8/8/PPP2PPP/R1B1K2R b KQ - 0 1', captured: 'p' }; assert(Review.isSacrifice(sac), 'queen sac not detected'); return 'ok';
+    const sac = { piece: 'q', color: 'w', to: 'h7', fenAfter: 'r1b2rk1/pp3ppQ/2n5/8/8/8/PPP2PPP/R1B1K2R b KQ - 0 1', captured: 'p' }; assert(Review.isSacrifice(sac), 'queen sac not detected');
+    const fen = CFG.START_FEN;
+    const miss = { color: 'w', uci: 'a2a3', fenBefore: fen, fenAfter: fen, piece: 'p', san: 'a3', to: 'a3' };
+    const mateBefore = { score: { type: 'mate', value: 1 }, best: 'f3f7', second: null };
+    const dumped = { score: { type: 'cp', value: 20 }, best: null };
+    assert(Review.classify(miss, mateBefore, dumped, 24, null).cls === 'blunder', 'missed mate');
+    const hit = { color: 'w', uci: 'f3f7', fenBefore: fen, fenAfter: fen, piece: 'q', san: 'Qxf7', to: 'f7' };
+    assert(Review.classify(hit, mateBefore, { score: { type: 'mate', value: 1 }, terminal: 'mate', best: null }, 24, null).cls === 'best', 'top move');
+    const tiny = Review.classify(miss, { score: { type: 'cp', value: 80 }, best: 'e2e4', second: { type: 'cp', value: 40 } }, { score: { type: 'cp', value: 30 }, best: null }, 24, null);
+    assert(tiny.cls === 'excellent' || tiny.cls === 'good' || tiny.cls === 'inaccuracy', 'small loss class ' + tiny.cls);
+    return 'ok';
   });
   await test('Clock: countdown, increment and flag detection', async () => {
     let flagged = null; const ck = new ChessClock({ onFlag: c => { flagged = c; } }); ck.setup(1, 2); ck.ms = { w: 600, b: 600 };
