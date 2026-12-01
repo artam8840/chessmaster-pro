@@ -177,6 +177,77 @@ async function run(browser) {
   await ctx.close();
   await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) });
 
+  // A signed-in online player must stay signed in through a short network blip.
+  const blipCfg = { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false };
+  ({ ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: blipCfg }));
+  const blipName = 'blip' + Math.floor(Math.random() * 1e6);
+  const blipUp = await page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 2, lang: 'fa' }), blipName);
+  ok('blip setup signed in', blipUp && blipUp.ok, JSON.stringify(blipUp && blipUp.error));
+  const painted = await page.evaluate(() => {
+    window.__cmCloudBanner = 'timeout';
+    window.__cmCloudDiag = { code: 'probe-ok', ms: 1855, detail: '' };
+    window.__cmPaintCloudBanner();
+    const diag = document.getElementById('cloud-banner-diag').textContent;
+    const text = document.getElementById('cloud-banner-text').textContent;
+    window.__cmCloudBanner = null;
+    window.__cmPaintCloudBanner();
+    return { diag, text };
+  });
+  ok('error banner never shows probe-ok', !/probe-ok/.test(painted.diag), painted.diag + ' | ' + painted.text);
+  await page.route('**/*', route => {
+    const u = route.request().url();
+    if (/8799|auth\/v1|rest\/v1/.test(u)) return route.abort();
+    return route.continue();
+  });
+  const during = await page.evaluate(async () => {
+    const err = new Error('timeout'); err.cloudType = 'timeout'; err.unreachable = true; err.errName = 'AbortError'; err.ms = 6000;
+    if (typeof window.__cmCloudBlip === 'function') window.__cmCloudBlip(err);
+    return {
+      user: Backend.currentUser() && Backend.currentUser().username,
+      kind: Backend.kind,
+      banner: window.__cmCloudBanner,
+      diag: document.getElementById('cloud-banner-diag').textContent,
+      guest: document.getElementById('home-user').textContent,
+      text: document.getElementById('cloud-banner-text').textContent
+    };
+  });
+  ok('blip keeps the cloud user', during.user === blipName && during.kind === 'supabase' && during.guest === '@' + blipName, JSON.stringify(during));
+  ok('blip banner is reconnecting, not a guest fallback', during.banner === 'reconnecting' && !/probe-ok/.test(during.diag) && !/همین دستگاه|on-device/.test(during.text), JSON.stringify(during));
+  await page.evaluate(() => { window.__cmCloudOnHidden && window.__cmCloudOnHidden(); window.__cmCloudOnVisible && window.__cmCloudOnVisible(); });
+  ok('resume does not drop the signed-in user', await page.evaluate(n => Backend.currentUser() && Backend.currentUser().username === n && Backend.kind === 'supabase', blipName));
+  await page.unroute('**/*');
+  await page.route('**/auth/v1/token**', async route => { await new Promise(r => setTimeout(r, 1600)); await route.continue(); });
+  const refreshed = await page.evaluate(async () => {
+    try { await Backend.api.refresh(); } catch (_) { }
+    return Backend.currentUser() && Backend.currentUser().username;
+  });
+  ok('slow token refresh keeps the session', refreshed === blipName, String(refreshed));
+  await page.unroute('**/auth/v1/token**');
+  await page.evaluate(() => { if (window.__cmCloudRetry) window.__cmCloudRetry(); });
+  await page.waitForFunction(n => Backend.currentUser() && Backend.currentUser().username === n && document.getElementById('cloud-banner').classList.contains('hidden'), blipName, { timeout: 15000 });
+  ok('banner clears and the user is still signed in', true);
+  const opp = await boot(browser, { config: blipCfg });
+  const oppName = 'blipb' + Math.floor(Math.random() * 1e6);
+  await opp.page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 1, lang: 'en' }), oppName);
+  await page.evaluate(async () => { const u = Backend.currentUser(); Store.load(await Backend.getUserData(u.id), u.id); Store.data.setup.tc = '60,0'; });
+  await opp.page.evaluate(async () => { const u = Backend.currentUser(); Store.load(await Backend.getUserData(u.id), u.id); Store.data.setup.tc = '60,0'; });
+  await Promise.all([page.evaluate(() => Online.findMatch()), opp.page.evaluate(() => Online.findMatch())]);
+  const gameId = await page.evaluate(() => App.P.online && App.P.online.id);
+  ok('online game started before the blip', !!gameId, String(gameId));
+  await page.route('**/*', route => {
+    const u = route.request().url();
+    if (/8799|auth\/v1|rest\/v1/.test(u)) return route.abort();
+    return route.continue();
+  });
+  await page.evaluate(() => { const err = new Error('timeout'); err.cloudType = 'timeout'; err.unreachable = true; window.__cmCloudBlip(err); });
+  ok('mid-game blip does not downgrade to guest', await page.evaluate(n => Backend.currentUser() && Backend.currentUser().username === n && Backend.kind === 'supabase' && App.P.online && App.P.online.id, blipName));
+  await page.unroute('**/*');
+  await page.evaluate(() => window.__cmCloudRetry && window.__cmCloudRetry());
+  await page.waitForFunction(id => App.P.online && App.P.online.id === id && document.getElementById('cloud-banner').classList.contains('hidden'), gameId, { timeout: 15000 });
+  ok('online game resyncs after the blip', await page.evaluate(id => App.P.mode === 'online' && App.P.online.id === id, gameId));
+  await opp.ctx.close();
+  await ctx.close();
+
   // A probe slower than the old 3s safety net must still adopt cloud. That net used to
   // swap in a memory backend and the UI called it "storage blocked".
   await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ delay: 4000, down: false }) });

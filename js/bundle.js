@@ -201,6 +201,7 @@ const I18N = {
     onlineNeedLogin: 'Log in to play online.', onlineNoHelp: 'Hints are off in online games.', onlineNoTakeback: 'No takebacks in online games.',
     cloudOff: 'Cloud database is not configured — accounts stay on this device.', cloudDown: 'Cloud database is unreachable — using on-device accounts.',
     cloudTimeout: 'Cloud database timed out — using on-device accounts. Still retrying.',
+    cloudReconnecting: 'Reconnecting…',
     cloudNetwork: 'Cloud database network error — using on-device accounts. Still retrying.',
     cloudHttp: 'Cloud database returned HTTP {status} — using on-device accounts. Still retrying.',
     cloudRetry: 'Retry connection',
@@ -348,6 +349,7 @@ const I18N = {
     onlineNeedLogin: 'برای بازی آنلاین وارد شوید.', onlineNoHelp: 'در بازی آنلاین راهنما خاموش است.', onlineNoTakeback: 'در بازی آنلاین برگرداندن حرکت ممکن نیست.',
     cloudOff: 'پایگاه ابری تنظیم نشده — حساب‌ها فقط روی همین دستگاه می‌مانند.', cloudDown: 'پایگاه ابری در دسترس نیست — از حساب‌های همین دستگاه استفاده می‌شود.',
     cloudTimeout: 'زمان اتصال به پایگاه ابری تمام شد — از حساب همین دستگاه استفاده می‌شود. تلاش ادامه دارد.',
+    cloudReconnecting: 'در حال اتصال دوباره…',
     cloudNetwork: 'خطای شبکه در اتصال به پایگاه ابری — از حساب همین دستگاه استفاده می‌شود. تلاش ادامه دارد.',
     cloudHttp: 'پایگاه ابری پاسخ HTTP {status} داد — از حساب همین دستگاه استفاده می‌شود. تلاش ادامه دارد.',
     cloudRetry: 'تلاش دوباره برای اتصال',
@@ -1028,6 +1030,7 @@ function writeCloudSession(s) {
 
 function makeCloudApi(cfg) {
   let session = readCloudSession();
+  let probeGen = 0;
   const timeoutMs = 15000;
   const probeMs = 6000;
   /** User session JWT only. The publishable key stays in `apikey` and is never a Bearer token. */
@@ -1054,7 +1057,10 @@ function makeCloudApi(cfg) {
     } catch (e) {
       const err = new Error(e && e.name === 'AbortError' ? 'timeout' : 'network');
       err.cloudType = e && e.name === 'AbortError' ? 'timeout' : 'network';
+      err.errName = (e && e.name) || 'TypeError';
+      err.errMessage = (e && e.message) || '';
       err.unreachable = true;
+      try { if (typeof window.__cmCloudBlip === 'function') window.__cmCloudBlip(err); } catch (_) { }
       throw err;
     } finally { clearTimeout(timer); }
     const text = await res.text();
@@ -1076,12 +1082,15 @@ function makeCloudApi(cfg) {
   return {
     get session() { return session; },
     clear() { session = null; writeCloudSession(null); },
+    bumpProbes() { probeGen++; },
     /** GET /auth/v1/health with only the apikey header (no Content-Type) so the browser
         does not add a JSON preflight on top of the custom-header check. 6s, one retry. */
     async probeOnce() {
+      const gen = ++probeGen;
+      const mine = gen;
       const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, probeMs);
+      const timer = setTimeout(() => { if (ctrl && mine === probeGen) ctrl.abort(); }, probeMs);
       try {
         // Only `apikey`. A Content-Type on this GET would add a second preflight.
         const res = await fetch(cfg.url + '/auth/v1/health', { method: 'GET', headers: { apikey: cfg.key }, signal: ctrl ? ctrl.signal : undefined });
@@ -1089,8 +1098,12 @@ function makeCloudApi(cfg) {
         if (!res.ok) { const err = new Error('HTTP ' + res.status); err.cloudType = 'http'; err.status = res.status; err.ms = ms; throw err; }
         return { ok: true, ms };
       } catch (e) {
+        if (e && e.cloudType === 'hidden') throw e;
         if (e && e.cloudType) throw e;
         const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        if (mine !== probeGen || (typeof document !== 'undefined' && document.hidden)) {
+          const hidden = new Error('hidden'); hidden.cloudType = 'hidden'; hidden.ms = ms; throw hidden;
+        }
         const abort = e && (e.name === 'AbortError' || e.name === 'TimeoutError');
         const err = new Error(abort ? 'timeout' : ((e && e.message) || 'network'));
         err.cloudType = abort ? 'timeout' : 'network';
@@ -1208,6 +1221,12 @@ function makeCloudBackend(local, cfg) {
     kind: 'supabase',
     capabilities: { cloud: true, multiDevice: true, realtime: true, exportImport: true, deviceAccountList: false, persistent: true },
     api,
+    /** Signed-in user from the saved session, with no network call. A slow health check must not drop this. */
+    restoreCached() {
+      if (!api.session || !api.session.access_token) return null;
+      if (!user) setUserFromSession();
+      return publicUser(user);
+    },
     async init() {
       if (!api.session || !api.session.access_token) { user = null; return null; }
       try {
@@ -1370,8 +1389,10 @@ function paintCloudBanner() {
   const btn = document.getElementById('cloud-retry');
   const d = window.__cmCloudDiag || {};
   b.classList.toggle('hidden', !kind);
-  const key = !kind ? null : kind === 'unconfigured' ? 'cloudOff' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
-  const line = [d.code, d.detail, d.ms != null ? d.ms + ' ms' : ''].filter(Boolean).join(' · ');
+  b.classList.toggle('reconnecting', kind === 'reconnecting');
+  const key = !kind ? null : kind === 'unconfigured' ? 'cloudOff' : kind === 'reconnecting' ? 'cloudReconnecting' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
+  const shown = (kind && d.code === 'probe-ok' && window.__cmCloudFailure) ? window.__cmCloudFailure : d;
+  const line = (kind && shown.code === 'probe-ok') ? '' : [shown.code, shown.detail, shown.ms != null ? shown.ms + ' ms' : ''].filter(Boolean).join(' · ');
   if (!kind) {
     if (text) text.textContent = '';
     if (diag) diag.textContent = '';
@@ -1408,18 +1429,49 @@ function installBackendRouter() {
   const state = { kind: active.kind || 'local', api: null, cloud: null, cloudReady: false, probing: false, timer: null, step: 0 };
   const forward = (name) => function () { return active[name].apply(active, arguments); };
   function note(e, okMs) {
+    if (e && e.cloudType === 'hidden') return;
+    if (!e) {
+      window.__cmCloudLastOk = { code: 'probe-ok', ms: okMs, type: 'ok', at: Date.now() };
+      console.info('[cloud] probe-ok ' + (okMs != null ? okMs + 'ms' : ''));
+      return;
+    }
     const diag = {
-      ms: e ? e.ms : okMs,
-      type: e ? (e.cloudType || 'network') : 'ok',
-      status: e ? (e.status || 0) : 0,
-      detail: e ? ((e.errName ? e.errName + ': ' : '') + (e.errMessage || e.message || '')) : '',
+      ms: e.ms,
+      type: e.cloudType || 'network',
+      status: e.status || 0,
+      detail: (e.errName ? e.errName + ': ' : '') + (e.errMessage || e.message || ''),
       code: cloudCode(e),
       at: Date.now()
     };
     window.__cmCloudDiag = diag;
+    window.__cmCloudFailure = diag;
     console.info('[cloud] ' + diag.code + (diag.detail ? ' ' + diag.detail : '') + ' ' + (diag.ms != null ? diag.ms + 'ms' : ''));
-    if (e && state.kind !== 'supabase') window.__cmCloudBanner = e.cloudType || 'network';
+    const signedIn = state.kind === 'supabase' && active.currentUser();
+    window.__cmCloudBanner = signedIn ? 'reconnecting' : (e.cloudType || 'network');
     paintCloudBanner();
+    if (signedIn) showSignedIn();
+  }
+  function gameBusy() {
+    try { const P = (typeof App !== 'undefined') && App.P; return !!(P && P.started && !P.over); } catch (_) { return false; }
+  }
+  async function resyncOnline() {
+    try {
+      if (typeof Backend === 'undefined' || !Backend.currentUser()) return;
+      if (typeof Online === 'undefined' || !Online.cloudOn || !Online.cloudOn()) return;
+      Online._api = Online.findApi();
+      const P = (typeof App !== 'undefined') && App.P;
+      if (P && P.mode === 'online' && P.online && P.online.id) {
+        const full = await Online.rpc('fetch_game', { p_game: P.online.id });
+        if (full && full.game) Online.attach(full.game);
+        return;
+      }
+      const res = await Online.rpc('my_active_game', {});
+      if (res && res.game && res.game.status === 'active' && !(P && P.started && !P.over)) Online.attach(res.game);
+    } catch (_) { }
+  }
+  function showSignedIn() {
+    try { if (typeof App !== 'undefined' && App.renderAccountUI) App.renderAccountUI(); } catch (_) { }
+    try { if (typeof App !== 'undefined' && App.view === 'home' && App.renderHome) App.renderHome(); } catch (_) { }
   }
   async function adopt(cloud, background) {
     let cloudUser = null;
@@ -1430,7 +1482,8 @@ function installBackendRouter() {
       const raced = background ? await pending : await Promise.race([pending, new Promise(res => setTimeout(() => res({ slow: true }), 1500))]);
       if (raced.slow) {
         pending.then(done => {
-          if (done.e || !done.u || state.kind !== 'supabase' || !window.ChessMasterReady) return;
+          if (done.e || !done.u || !window.ChessMasterReady) return;
+          if (gameBusy()) { resyncOnline(); return; }
           if (typeof App !== 'undefined' && App.applyAccount) App.applyAccount('home');
         }).catch(() => { });
       } else if (raced.e && (raced.e.cloudType || raced.e.unreachable)) throw raced.e;
@@ -1446,26 +1499,67 @@ function installBackendRouter() {
       return cloudUser;
     }
     active = cloud; state.kind = 'supabase'; window.__cmCloudBanner = null; paintCloudBanner();
-    if (background && cloudUser && window.ChessMasterReady && typeof App !== 'undefined' && App.applyAccount) {
-      try { await App.applyAccount('home'); } catch (_) { }
-    }
+    if (background && cloudUser && window.ChessMasterReady && typeof App !== 'undefined') {
+      if (gameBusy()) await resyncOnline();
+      else {
+        try { await App.applyAccount('home'); } catch (_) { showSignedIn(); }
+      }
+    } else if (cloudUser) showSignedIn();
+    if (gameBusy()) await resyncOnline();
     return cloudUser;
   }
   function schedule(delay) { if (state.timer) clearTimeout(state.timer); state.timer = setTimeout(() => { state.timer = null; cycle(); }, delay); }
   function nextDelay() { const gaps = [5000, 15000, 30000]; const d = state.step < gaps.length ? gaps[state.step] : 60000; state.step++; return d; }
   async function cycle() {
-    if (state.kind === 'supabase' || state.cloudReady || state.probing || !state.cloud) return;
+    if (state.probing || !state.cloud) return;
+    if (state.kind === 'supabase' && !window.__cmCloudBanner && !state.needRefresh) return;
     state.probing = true;
+    state.needRefresh = false;
     try {
       const r = await state.cloud.api.probeOnce();
       note(null, r.ms);
-      await adopt(state.cloud, true);
+      if (state.kind === 'supabase') {
+        try { await state.cloud.init(); } catch (err) { if (!(err && (err.unreachable || err.cloudType))) state.cloud.restoreCached(); }
+        window.__cmCloudBanner = null;
+        paintCloudBanner();
+        showSignedIn();
+        await resyncOnline();
+      } else await adopt(state.cloud, true);
     } catch (e) {
       note(e);
-      schedule(nextDelay());
+      if (!(e && e.cloudType === 'hidden')) schedule(nextDelay());
     } finally { state.probing = false; }
   }
-  window.__cmCloudRetry = () => { state.step = 0; if (state.timer) { clearTimeout(state.timer); state.timer = null; } cycle(); };
+  window.__cmCloudRetry = () => { state.step = 0; state.needRefresh = true; if (state.timer) { clearTimeout(state.timer); state.timer = null; } cycle(); };
+  window.__cmCloudBlip = (e) => {
+    if (state.kind !== 'supabase' || !(e && (e.unreachable || e.cloudType))) return;
+    if (typeof document !== 'undefined' && document.hidden) { state.paused = true; return; }
+    note(e);
+    schedule(800);
+  };
+  function onHidden() {
+    state.hidden = true;
+    state.paused = true;
+    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+    if (state.cloud && state.cloud.api && state.cloud.api.bumpProbes) state.cloud.api.bumpProbes();
+  }
+  function onVisible() {
+    state.hidden = false;
+    const paused = state.paused;
+    state.paused = false;
+    state.step = 0;
+    if (paused || window.__cmCloudBanner) { state.needRefresh = true; cycle(); }
+    else if (state.kind === 'supabase' && state.cloud && active.currentUser()) {
+      state.cloud.init().then(() => { showSignedIn(); return resyncOnline(); }).catch(() => { state.needRefresh = true; cycle(); });
+    }
+  }
+  window.__cmCloudOnHidden = onHidden;
+  window.__cmCloudOnVisible = onVisible;
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) onHidden(); else onVisible(); });
+    window.addEventListener('pagehide', onHidden);
+    window.addEventListener('pageshow', onVisible);
+  }
   const router = assertBackend({
     get kind() { return state.kind; },
     get api() { return state.api || (active && active.api) || null; },
@@ -1476,6 +1570,14 @@ function installBackendRouter() {
       const localUser = await active.init();
       const cloud = makeCloudBackend(active, cfg);
       state.cloud = cloud; state.api = cloud.api;
+      const cached = cloud.restoreCached();
+      if (cached) {
+        active = cloud; state.kind = 'supabase'; state.cloudReady = true; window.__cmCloudApi = cloud.api;
+        window.__cmCloudBanner = null; paintCloudBanner();
+        state.needRefresh = true;
+        cycle();
+        return cached;
+      }
       try {
         const r = await cloud.api.probeOnce();
         note(null, r.ms);
@@ -4419,6 +4521,11 @@ Online.install();
     try {
       data = await withTimeout(() => Backend.getUserData(user && user.id), CFG.BOOT_DATA_MS, 'Backend.getUserData');
     } catch (e) { console.info('[boot] user data not ready (' + (e && e.message) + '); continuing'); data = null; }
+    if (!data && user) {
+      data = Store.defaults();
+      data.name = user.displayName || user.username || '';
+      data.avatar = user.avatar || 0;
+    }
     finish(user, data, false);
   }
   // This script is the last element of <body>, so the DOM above is already parsed: start now, with
