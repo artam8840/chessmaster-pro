@@ -87,7 +87,9 @@ Either:
 - Paste them into `config.js` (`SUPABASE_URL` and `SUPABASE_ANON_KEY`) and commit that file, or
 - Add repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (Settings → Secrets and variables → Actions). The Pages workflow writes them into `config.js` at deploy time and does not print the key.
 
-Redeploy Pages after either change. If the URL is empty, or the browser cannot reach Supabase within about a second (including from networks where the service is blocked), the site stays on the existing on-device accounts and shows a banner. Play against the computer, pass-and-play, puzzles, and review keep working.
+Redeploy Pages after either change. If the URL is empty, the site stays on on-device accounts and shows a banner. If the browser cannot reach Supabase, the first health check waits up to 6 seconds (apikey header only, so the request does not add a JSON preflight). A failure does not stick: the site retries once right away, then after 5s, 15s, and 30s, then every 60s, and switches to the cloud when a check succeeds. The banner names the failure — `probe-timeout`, `probe-TypeError` (the browser blocked or reset the connection; the line includes the message, such as `Load failed`), or `probe-http-503` — plus the milliseconds, and it has a Retry button. Play against the computer, pass-and-play, puzzles, and review keep working.
+
+An account created on this device while the cloud is down stays on the device. When the cloud later connects, that signed-in account is not replaced and is not uploaded. Sign out, then sign in (or create the account again) to use the cloud. A guest with a stored cloud session is restored when the probe succeeds.
 
 ### 4. What the cloud stores
 
@@ -200,7 +202,9 @@ https://artam8840.github.io/chessmaster-pro/
 - آن‌ها را در `config.js` در `SUPABASE_URL` و `SUPABASE_ANON_KEY` بگذارید و کامیت کنید، یا
 - رازهای مخزن را با نام‌های `SUPABASE_URL` و `SUPABASE_ANON_KEY` بسازید (Settings → Secrets and variables → Actions). گردش کار پیجز موقع انتشار آن‌ها را در `config.js` می‌نویسد.
 
-بعد از هر کدام، پیجز را دوباره منتشر کنید. اگر نشانی خالی باشد، یا مرورگر در حدود یک ثانیه به سوپابیس نرسد (از جمله جایی که سرویس فیلتر است)، سایت به حساب‌های همین دستگاه برمی‌گردد و نوار اخطار را نشان می‌دهد. بازی با رایانه، دو نفره، پازل و بررسی بازی کار می‌کنند.
+بعد از هر کدام، پیجز را دوباره منتشر کنید. اگر نشانی خالی باشد، سایت روی حساب همین دستگاه می‌ماند و نوار اخطار نشان می‌دهد. اگر مرورگر به سوپابیس نرسد، اولین بررسی سلامت تا ۶ ثانیه صبر می‌کند (فقط سرآیند apikey، بدون پیش‌پرواز JSON). شکست دائمی نیست: یک بار بلافاصله، بعد ۵ و ۱۵ و ۳۰ ثانیه، و سپس هر ۶۰ ثانیه دوباره تلاش می‌شود و با اولین موفقیت به ابر می‌رود. نوار دلیل را نشان می‌دهد — `probe-timeout`، `probe-TypeError` (مرورگر اتصال را بسته یا رد کرده؛ متن خطا مثل `Load failed` کنارش است)، یا `probe-http-503` — به‌همراه میلی‌ثانیه و دکمهٔ تلاش دوباره. بازی با رایانه، دو نفره، پازل و بررسی بازی کار می‌کنند.
+
+حسابی که وقتی ابر قطع است روی همین دستگاه ساخته شود همان‌جا می‌ماند. وقتی ابر وصل شود، آن حسابِ واردشده جایگزین نمی‌شود و به ابر فرستاده نمی‌شود. برای حساب ابری خارج شوید و دوباره وارد شوید (یا حساب را از نو بسازید). مهمان اگر نشست ابری ذخیره‌شده داشته باشد، با موفقیت بررسی سلامت برمی‌گردد.
 
 ### ۴. بازی آنلاین
 

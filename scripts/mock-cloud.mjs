@@ -18,6 +18,7 @@ const queue = new Map();
 const games = new Map();
 const invites = new Map();
 const sockets = new Set();
+const health = { delay: 0, down: false };
 
 const catOf = base => base < 180 ? 'bullet' : base < 600 ? 'blitz' : 'rapid';
 const ratingOf = (data, cat) => (data && data.ratings && data.ratings[cat] && data.ratings[cat].elo) || (cat === 'puzzles' ? 1200 : 800);
@@ -333,7 +334,18 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
   const path = url.pathname;
   try {
-    if (path === '/auth/v1/health') return send(res, 200, { name: 'mock', version: '1' });
+    if (path === '/__mock' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (b.reset) { health.delay = 0; health.down = false; }
+      if (b.delay != null) health.delay = Math.max(0, Number(b.delay) || 0);
+      if (b.down != null) health.down = !!b.down;
+      return send(res, 200, { delay: health.delay, down: health.down });
+    }
+    if (path === '/auth/v1/health') {
+      if (health.delay) await new Promise(r => setTimeout(r, health.delay));
+      if (health.down) return send(res, 503, { message: 'down' });
+      return send(res, 200, { name: 'mock', version: '1' });
+    }
     if (path === '/auth/v1/signup' && req.method === 'POST') {
       const b = await readBody(req);
       const meta = b.data || {};

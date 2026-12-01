@@ -9,12 +9,14 @@
 
 /* ============================ 1. CONFIG ============================ */
 const CFG = {
-  VERSION: '4.0.0',
+  VERSION: '4.1.0',
   STORE_KEY: 'chessmaster_pro_v3',
   LEGACY_KEY: 'chessmaster_pro_v2',
   ACCOUNTS_KEY: 'chessmaster_pro_accounts_v1',
   PBKDF2_ITER: 120000, PBKDF2_ITER_JS: 60000,
-  BOOT_STEP_MS: 1500, BOOT_WATCHDOG_MS: 2500,
+  BOOT_STEP_MS: 8000,   // covers one 6s cloud health probe; a failure does not block the retry
+  BOOT_DATA_MS: 15000,  // profile fetch after the probe; a slow link must not look like "no cloud"
+  BOOT_WATCHDOG_MS: 28000,
   START_FEN: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   /* Self-hosted single-threaded Stockfish 18 NNUE lite (no COOP/COEP). CDN builds are a fallback. */
   STOCKFISH_WORKER: 'vendor/stockfish/stockfish-18-lite-single.js',

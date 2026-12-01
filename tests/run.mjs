@@ -69,8 +69,29 @@ async function run(browser) {
   // ---- unreachable cloud ----
   ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: 'http://127.0.0.1:1', SUPABASE_ANON_KEY: 'test', REALTIME: false } }));
   ok('unreachable cloud falls back to local', await page.evaluate(() => Backend.kind === 'local'));
-  ok('unreachable banner', /unreachable|در دسترس نیست/.test(await page.locator('#cloud-banner').innerText()));
+  const downText = await page.locator('#cloud-banner').innerText();
+  ok('unreachable banner names the error', /probe-TypeError|probe-timeout|Failed to fetch|Load failed|خطای شبکه|زمان اتصال/.test(downText), downText.replace(/\s+/g, ' ').slice(0, 180));
+  ok('retry button on the banner', await page.locator('#cloud-retry:not(.hidden)').count() === 1);
   await ctx.close();
+
+  // ---- a probe slower than the old 1s budget still ends in cloud mode ----
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ delay: 2500, down: false }) });
+  ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false } }));
+  ok('slow probe selects cloud', await page.evaluate(() => Backend.kind === 'supabase' && !!Backend.api));
+  ok('slow probe hides the banner', await page.locator('#cloud-banner.hidden').count() === 1);
+  await ctx.close();
+
+  // ---- down, then up: background retry adopts cloud without a reload ----
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ delay: 0, down: true }) });
+  ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false } }));
+  ok('down probe stays local', await page.evaluate(() => Backend.kind === 'local'));
+  const httpText = await page.locator('#cloud-banner').innerText();
+  ok('down probe shows the HTTP status', /probe-http-503/.test(httpText), httpText.replace(/\s+/g, ' ').slice(0, 180));
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ down: false }) });
+  await page.waitForFunction(() => Backend.kind === 'supabase' && !!Backend.api, null, { timeout: 20000 });
+  ok('background retry adopts cloud', await page.evaluate(() => Backend.kind === 'supabase' && window.__cmCloudBanner == null));
+  await ctx.close();
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) });
 
   // ---- online against the mock ----
   const cloud = { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: true };
