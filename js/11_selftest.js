@@ -213,6 +213,18 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     assert(tiny.cls === 'excellent' || tiny.cls === 'good' || tiny.cls === 'inaccuracy', 'small loss class ' + tiny.cls);
     return 'ok';
   });
+  await test('Daily puzzle uses the Tehran day, one slot, and a streak that a missed day resets', () => {
+    assert(Daily.dayKey(new Date('2026-12-01T20:29:00Z')) === '2026-12-01', 'before Tehran midnight');
+    assert(Daily.dayKey(new Date('2026-12-01T20:30:00Z')) === '2026-12-02', 'after Tehran midnight');
+    const slot = Daily.slot('2026-12-01', 19998);
+    assert(slot === Daily.slot('2026-12-01', 19998) && slot !== Daily.slot('2026-12-02', 19998), 'slot not stable');
+    assert(Daily.streak({ '2026-12-01': 'solved' }, '2026-12-02') === 1, 'streak still alive today');
+    assert(Daily.streak({ '2026-12-01': 'solved' }, '2026-12-03') === 0, 'missed day did not reset');
+    assert(Daily.streak({ '2026-12-01': 'solved', '2026-12-02': 'failed' }, '2026-12-02') === 0, 'failure did not end the streak');
+    assert(Daily.apply({ '2026-12-01': 'solved' }, '2026-12-01', 'failed')['2026-12-01'] === 'solved', 'second result replaced the first');
+    assert(Daily.best({ '2026-12-01': 'solved', '2026-12-02': 'solved', '2026-12-04': 'solved' }) === 2, 'best streak');
+    return 'Tehran slot ' + slot;
+  });
   await test('Clock: countdown, increment and flag detection', async () => {
     let flagged = null; const ck = new ChessClock({ onFlag: c => { flagged = c; } }); ck.setup(1, 2); ck.ms = { w: 600, b: 600 };
     ck.start('w'); await sleep(250); const rem = ck.remaining('w'); assert(rem < 450 && rem > 200, 'w remaining ' + rem.toFixed(0));

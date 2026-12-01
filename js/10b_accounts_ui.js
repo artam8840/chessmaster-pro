@@ -158,6 +158,7 @@ Object.assign(App, {
     $('pf-pw-user').value = u ? u.username : ''; $('pf-pw-err').textContent = '';
     this.renderAccountUI();
     this.loadCloudRatings();
+    if (typeof Daily !== 'undefined') Daily.paintProfile();
   },
   paintProfileChart(cat) {
     this._pfCat = cat;

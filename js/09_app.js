@@ -41,11 +41,12 @@ const App = {
   onEngineKind() { this.setEngineTag(); },
 
   /* ---------- context helpers ---------- */
-  ctx() { return this.view === 'analysis' ? this.A : this.view === 'puzzles' ? this.Z : this.P; },
+  ctx() { return this.view === 'analysis' ? this.A : this.view === 'puzzles' ? this.Z : this.view === 'daily' ? this.D : this.P; },
   displayFen() { const c = this.ctx(); return c.game.fenAt(c.viewPly); },
   movableColor() {
     if (this.view === 'analysis') return 'both';
     if (this.view === 'puzzles') { const z = this.Z; return z.state === 'solving' ? z.orientation : null; }
+    if (this.view === 'daily') { const d = this.D; return d && d.state === 'solving' ? d.orientation : null; }
     if (this.view !== 'play') return null;
     const P = this.P; if (!P.started || P.over) return null;
     if (P.mode === 'local') return 'both';
@@ -58,13 +59,14 @@ const App = {
   },
   beforeInteract() {
     const c = this.ctx();
-    if ((this.view === 'play' || this.view === 'puzzles') && c.viewPly !== c.game.length) { this.goToPly(c.game.length); }
+    if ((this.view === 'play' || this.view === 'puzzles' || this.view === 'daily') && c.viewPly !== c.game.length) { this.goToPly(c.game.length); }
     return true;
   },
   onBoardMove(mv) {
     if (this.view === 'play') return this.playMove(mv, false);
     if (this.view === 'analysis') return this.analysisMove(mv);
     if (this.view === 'puzzles') return this.puzzleMove(mv);
+    if (this.view === 'daily') return this.dailyMove(mv);
   },
   onPremove(pm) {
     const P = this.P; P.premove = pm; this.board.setPremove(pm);
@@ -75,25 +77,30 @@ const App = {
   show(view) {
     const prev = this.view; this.view = view;
     if (prev === 'puzzles' && view !== 'puzzles') this.Z.gen++;
+    if (prev === 'daily' && view !== 'daily' && this.D) this.D.gen++;
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
     $('view-home').classList.toggle('hidden', view !== 'home');
     $('view-profile').classList.toggle('hidden', view !== 'profile');
+    const lb = $('view-leaderboard'); if (lb) lb.classList.toggle('hidden', view !== 'leaderboard');
     $('view-board').classList.toggle('hidden', this.isPage());
     try { history.replaceState(null, '', view === 'home' ? location.pathname + location.search : '#' + view); } catch (_) { }
-    if (view === 'home') { this.renderHome(); return; }
-    if (view === 'profile') { this.renderProfile(); return; }
+    if (view === 'home') { this.renderHome(); if (typeof Daily !== 'undefined') Daily.paintHome(); return; }
+    if (view === 'profile') { this.renderProfile(); if (typeof Daily !== 'undefined') Daily.paintProfile(); return; }
+    if (view === 'leaderboard') { this.renderLeaderboard(); return; }
     $('panel-setup').classList.toggle('hidden', !(view === 'play' && !this.P.started));
     $('panel-game').classList.toggle('hidden', !(view === 'analysis' || (view === 'play' && this.P.started)));
     $('panel-puzzles').classList.toggle('hidden', view !== 'puzzles');
+    const pd = $('panel-daily'); if (pd) pd.classList.toggle('hidden', view !== 'daily');
     $('btn-back-game').classList.add('hidden');
     if (view === 'puzzles' && (!this.Z.puzzle || this.Z.state === 'idle')) this.nextPuzzle();
+    if (view === 'daily') this.openDaily();
     this.board.clearDrawings(); this.board.setSysArrows([]); this.board.setBadge(null);
     this.board.setPremove(view === 'play' ? this.P.premove : null);
     this.layout(); this.refresh(false);
   },
   /** Full re-render of the board area for the active context. */
   /** Non-board pages (home dashboard, profile). */
-  isPage() { return this.view === 'home' || this.view === 'profile'; },
+  isPage() { return this.view === 'home' || this.view === 'profile' || this.view === 'leaderboard'; },
   refresh(animate, lastPlyObj) {
     if (this.isPage()) return;
     const c = this.ctx();
@@ -105,8 +112,9 @@ const App = {
     this.board.setPosition(fen, { lastMove: ply ? { from: ply.from, to: ply.to } : null, animate: animate && ply ? ply : (animate && lastPlyObj) || null, check });
     if (this.view === 'play') this.board.setPremove(this.P.premove);
     this.renderBars(); this.renderCaptured(); this.renderClocks();
-    if (this.view !== 'puzzles') { this.renderMoveList(); this.renderOpening(); this.renderGamePanel(); this.applyReviewOverlay(); }
-    else this.renderPuzzlePanel();
+    if (this.view === 'puzzles') this.renderPuzzlePanel();
+    else if (this.view === 'daily') this.renderDailyPanel();
+    else { this.renderMoveList(); this.renderOpening(); this.renderGamePanel(); this.applyReviewOverlay(); }
     this.scheduleEval();
   },
   goToPly(p) {
@@ -116,13 +124,13 @@ const App = {
     if (forward && p > 0) { const ply = c.game.plies[p - 1]; Sound.forMove(ply, ply.check, false); }
     this.refresh(forward);
   },
-  step(d) { if (this.view === 'puzzles') return; this.goToPly(this.ctx().viewPly + d); },
+  step(d) { if (this.view === 'puzzles' || this.view === 'daily') return; this.goToPly(this.ctx().viewPly + d); },
   flip() { const c = this.ctx(); c.orientation = other(c.orientation); this.refresh(false); },
 
   /* ---------- layout / responsive board size ---------- */
   layout() {
     const vw = window.innerWidth, vh = window.innerHeight;
-    const showEval = this.view !== 'puzzles' && (Store.data.settings.evalBar || this.view === 'analysis');
+    const showEval = this.view !== 'puzzles' && this.view !== 'daily' && (Store.data.settings.evalBar || this.view === 'analysis');
     const evalW = showEval ? 30 : 0;
     $('evalbar').classList.toggle('hidden', !showEval);
     let size;
@@ -140,6 +148,7 @@ const App = {
     if (v === 'play' && P.mode === 'ai') return color === P.userColor ? this.me() : { name: P.bot.name, rating: P.bot.elo + (P.bot.plus ? '+' : ''), av: botAvatar(P.bot) };
     if (v === 'play') return { name: color === 'w' ? t('player1') : t('player2'), rating: '', av: color === 'w' ? '♔' : '♚' };
     if (v === 'puzzles') return color === this.Z.orientation ? this.me('puzzles') : { name: LANG === 'fa' ? 'پازل' : 'Puzzle', rating: '', av: '🧩' };
+    if (v === 'daily') return color === this.D.orientation ? this.me('puzzles') : { name: t('dailyTitle'), rating: this.D.puzzle ? this.D.puzzle.rating : '', av: '📅' };
     const h = this.A.game.headers || {};
     return { name: (color === 'w' ? h.White : h.Black) || (color === 'w' ? t('sideWhite') : t('sideBlack')), rating: (color === 'w' ? h.WhiteElo : h.BlackElo) || '', av: color === 'w' ? '♔' : '♚' };
   },
