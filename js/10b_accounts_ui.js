@@ -150,11 +150,85 @@ Object.assign(App, {
     const rows = ['bullet', 'blitz', 'rapid'].map(k => { const r = R[k]; return `<tr><td style="font-weight:700">${esc(t(k))}</td><td class="mono">${r.elo}</td><td class="mono">${r.peak}</td><td class="mono">${r.games}</td><td class="mono">${r.games ? Math.round(r.wins / r.games * 100) : 0}%</td></tr>`; }).join('')
       + `<tr><td style="font-weight:700">${esc(t('puzzles'))}</td><td class="mono">${R.puzzles.elo}</td><td class="mono">${R.puzzles.peak}</td><td class="mono">${Puzzles.label()}</td><td class="mono">${esc(t('streak'))} ${d.puzzle.streak}</td></tr>`;
     $('pf-stats').innerHTML = `<thead><tr><th></th><th>${esc(t('rating'))}</th><th>${esc(t('peak'))}</th><th>${esc(t('totalGames'))}</th><th>${esc(t('winRate'))}</th></tr></thead><tbody>${rows}</tbody>`;
+    this.paintProfileChart(this._pfCat || 'rapid');
+    this.paintProfileGames();
     $('pf-dname').value = d.name || ''; $('pf-dname').placeholder = this.myName();
     this.renderAvatarGrid($('pf-av-grid'), d.avatar % AVATARS.length);
     $('pf-guest').classList.toggle('hidden', !!u); $('pf-pw-form').classList.toggle('hidden', !u); $('pf-acct-actions').classList.toggle('hidden', !u);
     $('pf-pw-user').value = u ? u.username : ''; $('pf-pw-err').textContent = '';
     this.renderAccountUI();
+    this.loadCloudRatings();
+  },
+  paintProfileChart(cat) {
+    this._pfCat = cat;
+    document.querySelectorAll('#pf-chart-tabs button').forEach(b => b.classList.toggle('active', b.dataset.pfCat === cat));
+    const hist = (Store.data.ratings[cat] && Store.data.ratings[cat].history) || [cat === 'puzzles' ? 1200 : 1500];
+    const data = hist.length === 1 ? [hist[0], hist[0]] : hist;
+    const mn = Math.min(...data) - 20, mx = Math.max(...data) + 20, span = Math.max(40, mx - mn);
+    const pts = data.map((v, i) => `${(40 + i / (data.length - 1) * 370).toFixed(1)},${(135 - (v - mn) / span * 115).toFixed(1)}`).join(' ');
+    const svg = document.getElementById('pf-chart'); if (!svg) return;
+    svg.innerHTML = `<line x1="40" y1="20" x2="410" y2="20" stroke="#3a3734" stroke-dasharray="3 3"/><line x1="40" y1="78" x2="410" y2="78" stroke="#3a3734" stroke-dasharray="3 3"/><line x1="40" y1="135" x2="410" y2="135" stroke="#3a3734"/>
+      <text x="4" y="24" fill="#8b8987" font-size="10">${Math.round(mx)}</text><text x="4" y="139" fill="#8b8987" font-size="10">${Math.round(mn)}</text>
+      <polyline points="${pts}" fill="none" stroke="#81b64c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  },
+  gameRecordPgn(rec) {
+    if (rec && rec.pgn) return rec.pgn;
+    if (!rec || !Array.isArray(rec.moves) || !rec.moves.length) return '';
+    const g = new GameState();
+    for (const u of rec.moves) { const mv = Rules.parseUci(u); if (mv) g.move(mv); }
+    const whiteWon = rec.res === 'W' ? rec.side !== 'b' : rec.res === 'L' ? rec.side === 'b' : null;
+    const result = whiteWon == null ? '1/2-1/2' : whiteWon ? '1-0' : '0-1';
+    return g.pgn({ White: rec.side === 'b' ? (rec.opp || 'White') : 'Player', Black: rec.side === 'b' ? 'Player' : (rec.opp || 'Black') }, result);
+  },
+  paintProfileGames() {
+    const rows = Store.data.recent || [];
+    const table = document.getElementById('pf-games'); if (!table) return;
+    const can = typeof this.startReview === 'function';
+    let whiteW = 0, whiteN = 0, blackW = 0, blackN = 0;
+    rows.forEach(g => { if (g.side === 'b') { blackN++; if (g.res === 'W') blackW++; } else { whiteN++; if (g.res === 'W') whiteW++; } });
+    const color = document.getElementById('pf-color-stats');
+    if (color) color.textContent = `${t('asWhite')}: ${whiteN ? Math.round(whiteW / whiteN * 100) : 0}% (${whiteW}/${whiteN}) · ${t('asBlack')}: ${blackN ? Math.round(blackW / blackN * 100) : 0}% (${blackW}/${blackN})`;
+    table.innerHTML = rows.length ? `<tbody>${rows.map((g, i) => `<tr>
+      <td style="font-weight:700">${esc(g.opp || '')}</td>
+      <td><span class="res ${g.res || ''}">${esc(g.res === 'W' ? t('win') : g.res === 'L' ? t('loss') : t('draw'))}</span></td>
+      <td class="mono">${g.delta == null ? '—' : (g.delta >= 0 ? '+' : '') + g.delta}</td>
+      <td class="mono hide-m">${esc(g.tc || '')}</td>
+      <td class="mono hide-m">${esc(g.date || '')}</td>
+      <td><button type="button" class="btn btn-sec btn-sm" data-replay="${i}">${esc(t('replay'))}</button>
+      ${can ? `<button type="button" class="btn btn-sec btn-sm" data-analyze="${i}">${esc(t('review'))}</button>` : ''}
+      <button type="button" class="btn btn-sec btn-sm" data-pgn="${i}">PGN</button></td></tr>`).join('')}</tbody>` : `<tbody><tr><td style="text-align:center;color:var(--dim);padding:16px">${esc(t('noGames'))}</td></tr></tbody>`;
+  },
+  openGameRecord(rec, analyze) {
+    const g = new GameState();
+    let ok = false;
+    if (rec.pgn && g.loadPgn(rec.pgn)) ok = true;
+    if (!g.length && Array.isArray(rec.moves)) { for (const u of rec.moves) { const mv = Rules.parseUci(u); if (mv) g.move(mv); } ok = g.length > 0; }
+    if (!ok) { toast(t('invalidPgn')); return; }
+    this.loadIntoAnalysis(g, rec.opp || '');
+    this.A.viewPly = 0; this.refresh(false);
+    if (analyze) this.startReview();
+  },
+  async loadCloudRatings() {
+    const note = document.getElementById('pf-rating-note'); if (!note) return;
+    const cloud = Backend.kind === 'supabase' && Backend.api && Backend.currentUser();
+    if (!cloud) { note.classList.add('hidden'); return; }
+    try {
+      const rows = await Backend.api.rest('GET', 'player_ratings?select=category,rating,rd,games,wins,losses,draws,peak&user_id=eq.' + Backend.currentUser().id);
+      note.classList.add('hidden');
+      if (!Array.isArray(rows)) return;
+      const by = {}; rows.forEach(r => { by[r.category] = r; });
+      document.querySelectorAll('#pf-stats tbody tr').forEach(tr => {
+        const name = tr.cells[0] && tr.cells[0].textContent;
+        const cat = ['bullet', 'blitz', 'rapid', 'puzzles'].find(k => t(k) === name);
+        const row = cat && by[cat];
+        if (!row || !tr.cells[1]) return;
+        tr.cells[1].textContent = Glicko2.show(row);
+        if (tr.cells[2]) tr.cells[2].textContent = Glicko2.provisional(row) ? '?' : String(Math.round(row.peak));
+      });
+    } catch (_) {
+      note.textContent = t('ratingServerPending');
+      note.classList.remove('hidden');
+    }
   },
   async doChangePassword() {
     const u = Backend.currentUser(); if (!u || this.authBusy) return;
@@ -218,6 +292,24 @@ Object.assign(App, {
     on('pf-dname-save', () => { const v = $('pf-dname').value.trim(); if (!v) { $('pf-dname').focus(); return; } this.setDisplayName(v); this.renderProfile(); toast(t('saved')); });
     $('pf-pw-form').addEventListener('submit', e => { e.preventDefault(); this.doChangePassword(); });
     on('pf-export', () => this.downloadExport());
+    document.getElementById('pf-chart-tabs').addEventListener('click', e => { const b = e.target.closest('[data-pf-cat]'); if (b) this.paintProfileChart(b.dataset.pfCat); });
+    document.getElementById('pf-games').addEventListener('click', e => {
+      const replay = e.target.closest('[data-replay]'); const analyze = e.target.closest('[data-analyze]'); const pgn = e.target.closest('[data-pgn]');
+      const idx = replay ? +replay.dataset.replay : analyze ? +analyze.dataset.analyze : pgn ? +pgn.dataset.pgn : -1;
+      if (idx < 0) return;
+      const rec = Store.data.recent[idx]; if (!rec) return;
+      if (pgn) {
+        const text = this.gameRecordPgn(rec); if (!text) { toast(t('invalidPgn')); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' })); a.download = 'chessmaster-game.pgn'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        return;
+      }
+      this.openGameRecord(rec, !!analyze);
+    });
+    document.getElementById('pf-download-all').addEventListener('click', () => {
+      const text = (Store.data.recent || []).map(r => this.gameRecordPgn(r)).filter(Boolean).join('\n\n');
+      if (!text) { toast(t('noGames')); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' })); a.download = 'chessmaster-games.pgn'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    });
     on('pf-copy-export', async () => this.copyText(await this.exportJson()));
     on('pf-import', () => this.guardSwitch(() => this.openAuth('import')));
     on('pf-signup', () => this.guardSwitch(() => this.openAuth('signup')));

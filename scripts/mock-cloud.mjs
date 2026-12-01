@@ -21,7 +21,7 @@ const sockets = new Set();
 const health = { delay: 0, down: false };
 
 const catOf = base => base < 180 ? 'bullet' : base < 600 ? 'blitz' : 'rapid';
-const ratingOf = (data, cat) => (data && data.ratings && data.ratings[cat] && data.ratings[cat].elo) || (cat === 'puzzles' ? 1200 : 800);
+const ratingOf = (data, cat) => (data && data.ratings && data.ratings[cat] && data.ratings[cat].elo) || (cat === 'puzzles' ? 1200 : 1500);
 function parseTc(tc) {
   const m = /^(\d{1,5})\+(\d{1,3})$/.exec(tc || '');
   if (!m) return null;
@@ -32,7 +32,8 @@ function parseTc(tc) {
 function applyElo(data, cat, opp, score) {
   data = JSON.parse(JSON.stringify(data || {}));
   data.ratings = data.ratings || {};
-  const r = Object.assign({ elo: cat === 'puzzles' ? 1200 : 800, peak: cat === 'puzzles' ? 1200 : 800, games: 0, wins: 0, delta: 0, history: [800] }, data.ratings[cat] || {});
+  const start = cat === 'puzzles' ? 1200 : 1500;
+  const r = Object.assign({ elo: start, peak: start, games: 0, wins: 0, delta: 0, rd: 350, vol: 0.06, history: [start], scale: 2 }, data.ratings[cat] || {});
   const old = r.elo;
   const K = r.games < 20 ? 40 : r.elo >= 2000 ? 16 : 24;
   let delta = Math.round(K * (score - 1 / (1 + 10 ** ((opp - r.elo) / 400))));

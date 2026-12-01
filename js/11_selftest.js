@@ -107,7 +107,7 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     const da = A.loadData(a.id); da.ratings.blitz.elo = 1555; da.settings.theme = 'blue'; da.settings.lang = 'en'; da.settings.sound = false; da.recent.unshift({ opp: 'X', res: 'W', tc: '3+2', delta: 9, date: 'today', pgn: '1. e4 *' }); da.puzzle.streak = 7; A.saveData(a.id, da);
     const db = A.loadData(b.id), dg = A.loadData(null), da2 = A.loadData(a.id);
     assert(da2.ratings.blitz.elo === 1555 && da2.settings.theme === 'blue' && da2.recent.length === 1 && da2.puzzle.streak === 7, 'A data not persisted');
-    for (const [nm, d] of [['B', db], ['guest', dg]]) assert(d.ratings.blitz.elo === 800 && d.settings.theme === 'green' && d.settings.sound === true && d.recent.length === 0 && d.puzzle.streak === 0, nm + ' was affected by A');
+    for (const [nm, d] of [['B', db], ['guest', dg]]) assert(d.ratings.blitz.elo === 1500 && d.settings.theme === 'green' && d.settings.sound === true && d.recent.length === 0 && d.puzzle.streak === 0, nm + ' was affected by A');
     assert(A.dataKey(a.id) !== A.dataKey(b.id) && A.dataKey(a.id) !== A.dataKey(null), 'namespaces collide');
     return 'A changed · B + guest untouched';
   });
@@ -116,7 +116,7 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     const A = makeAccounts(st, { iter: 500 }); A.boot();
     assert(A.loadData(null).ratings.rapid.elo === 1333 && A.guestHasProgress(), 'legacy profile not migrated to guest');
     const u = (await A.signup({ username: 'gina', password: 'passw0rd', confirm: 'passw0rd', adoptGuest: true })).user;
-    assert(A.loadData(u.id).ratings.rapid.elo === 1333 && A.loadData(null).ratings.rapid.elo === 800, 'adoption failed'); return 'legacy → guest → first account';
+    assert(A.loadData(u.id).ratings.rapid.elo === 1333 && A.loadData(null).ratings.rapid.elo === 1500, 'adoption failed'); return 'legacy → guest → first account';
   });
   await test('Accounts: change password, log out, delete account', async () => {
     const st = memStore(), A = makeAccounts(st, { iter: 500 }); A.boot();
@@ -169,6 +169,35 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     assert((await B.getUserData(li.user.id)).settings.theme === 'ice', 'data not persisted'); assert((await B.listAccounts()).length === 1, 'listAccounts');
     let threw = false; try { assertBackend({ init() { } }); } catch (_) { threw = true; } assert(threw, 'incomplete backend accepted');
     return BACKEND_METHODS.length + ' methods · games idempotent · isolated';
+  });
+  await test('Glicko-2 matches Glickman\'s worked example', () => {
+    const r = Glicko2.update({ rating: 1500, rd: 200, vol: 0.06 }, [
+      { rating: 1400, rd: 30, score: 1 },
+      { rating: 1550, rd: 100, score: 0 },
+      { rating: 1700, rd: 300, score: 0 }
+    ]);
+    assert(Math.abs(r.rating - 1464.06) < 0.02, 'rating ' + r.rating);
+    assert(Math.abs(r.rd - 151.52) < 0.02, 'rd ' + r.rd);
+    assert(Math.abs(r.vol - 0.05999) < 0.0001, 'vol ' + r.vol);
+    assert(Glicko2.provisional({ rd: 350 }) && !Glicko2.provisional({ rd: 80 }) && Glicko2.show({ rating: 1500, rd: 350 }) === '?', 'provisional');
+    return r.rating.toFixed(2) + ' / RD ' + r.rd.toFixed(2);
+  });
+  await test('Ratings: unplayed 800 seed becomes 1500; played ratings move once and keep their games', () => {
+    const fresh = Store.normalize(null);
+    assert(fresh.ratings.rapid.elo === 1500 && fresh.ratings.rapid.rd === 350 && fresh.ratings.puzzles.elo === 1200, 'fresh start ' + fresh.ratings.rapid.elo);
+    const old = { ratings: {
+      blitz: { elo: 800, peak: 800, games: 0, wins: 0, delta: 0, history: [800] },
+      rapid: { elo: 1333, peak: 1400, games: 5, wins: 3, delta: 8, history: [800, 900, 1333] },
+      puzzles: { elo: 1288, peak: 1300, games: 4, wins: 3, history: [1200, 1288] }
+    } };
+    const m = Store.normalize(JSON.parse(JSON.stringify(old)));
+    assert(m.ratings.blitz.elo === 1500 && m.ratings.blitz.games === 0 && m.ratings.blitz.history[0] === 1500 && m.ratings.blitz.rd === 350, 'seed not migrated');
+    assert(m.ratings.rapid.elo === 2033 && m.ratings.rapid.peak === 2100 && m.ratings.rapid.games === 5 && m.ratings.rapid.wins === 3 && m.ratings.rapid.history.join(',') === '1500,1600,2033', 'played rating ' + m.ratings.rapid.elo + ' ' + m.ratings.rapid.history);
+    assert(m.ratings.puzzles.elo === 1288 && m.ratings.puzzles.games === 4, 'puzzle rating was shifted');
+    const again = Store.normalize(JSON.parse(JSON.stringify(m)));
+    assert(again.ratings.rapid.elo === 2033 && again.ratings.blitz.elo === 1500, 'migration ran twice');
+    assert(leagueOf(1500).label.indexOf('Bronze') >= 0 || leagueOf(1500).label.indexOf('برنز') >= 0, 'new player league ' + leagueOf(1500).label);
+    return '1500 start · 1333 → 2033 once · puzzles kept';
   });
   await test('Review model: win% and accuracy curve', () => {
     assert(Math.abs(Review.winPct({ type: 'cp', value: 0 }) - 50) < 1e-9); assert(Review.winPct({ type: 'mate', value: 3 }) === 100); assert(Review.moveAccuracy(0) > 99.9 && Review.moveAccuracy(40) < 20);
