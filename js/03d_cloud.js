@@ -22,6 +22,12 @@ function writeCloudSession(s) {
 function makeCloudApi(cfg) {
   let session = readCloudSession();
   const timeoutMs = 8000;
+  /** User session JWT only. The publishable key stays in `apikey` and is never a Bearer token. */
+  function userAuthHeader() {
+    const tok = session && session.access_token;
+    if (!tok || tok === cfg.key || /^sb_(publishable|secret)_/.test(tok)) return {};
+    return { Authorization: 'Bearer ' + tok };
+  }
   async function req(path, { method = 'GET', body, auth = true, timeout = timeoutMs } = {}) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, timeout);
@@ -33,7 +39,7 @@ function makeCloudApi(cfg) {
           apikey: cfg.key,
           Accept: 'application/json',
           'Content-Type': 'application/json'
-        }, auth && session && session.access_token ? { Authorization: 'Bearer ' + session.access_token } : {}),
+        }, auth ? userAuthHeader() : {}),
         body: body == null ? undefined : JSON.stringify(body),
         signal: ctrl ? ctrl.signal : undefined
       });
@@ -87,13 +93,12 @@ function makeCloudApi(cfg) {
       try {
         res = await fetch(cfg.url + '/rest/v1/' + path, {
           method,
-          headers: {
+          headers: Object.assign({
             apikey: cfg.key,
             Accept: 'application/json',
             'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + (session && session.access_token || ''),
             Prefer: prefer || 'return=representation'
-          },
+          }, userAuthHeader()),
           body: body == null ? undefined : JSON.stringify(body),
           signal: ctrl ? ctrl.signal : undefined
         });
