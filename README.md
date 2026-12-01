@@ -112,7 +112,7 @@ Online queue games are rated. Friend games are not. Colors are random; a rematch
 | `config.js` | Public Supabase URL and anon key. Empty by default. |
 | `vendor/stockfish/` | Stockfish 18 lite single-thread WASM, GPL text, AUTHORS. |
 | `vendor/chess/` | chess.js 0.10.3 and its BSD license. |
-| `data/` | Piece SVGs, opening book, puzzles. |
+| `data/` | Piece SVGs, opening book, 50 built-in puzzles, and `data/puzzles/` (about 20,000 Lichess puzzles in rating-band files, loaded when the puzzles tab opens). |
 | `supabase/schema.sql` | Tables, RLS, RPCs, chess validator. |
 | `scripts/mock-cloud.mjs` | Local stand-in used by the tests. |
 | `scripts/serve.mjs` | Static server. Serves `.wasm` as `application/wasm`. |
