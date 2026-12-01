@@ -17,6 +17,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 button{cursor:pointer;border:none;background:none}
 .hidden{display:none!important}
 .mono{unicode-bidi:isolate;font-variant-numeric:tabular-nums;font-family:'Inter',ui-monospace,Menlo,Consolas,monospace}
+.tabnums{font-variant-numeric:tabular-nums}
+html[lang=fa] .mono{font-family:inherit;letter-spacing:0}
 .ltr{direction:ltr;unicode-bidi:isolate}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#4b4845;border-radius:4px}::-webkit-scrollbar-track{background:transparent}
 
@@ -42,6 +44,7 @@ button{cursor:pointer;border:none;background:none}
 .brand-logo{width:36px;height:36px;border-radius:8px;background:var(--green);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 var(--green-sh);flex-shrink:0}
 .brand-logo svg{width:24px;height:24px;fill:#fff}
 .brand-name{font-weight:900;font-size:1.08rem;letter-spacing:-.2px;line-height:1.1}
+html[lang=fa] .brand-name{letter-spacing:0}
 .brand-name b{color:var(--green)}
 .brand-sub{font-size:.7rem;color:var(--dim)}
 .nav-list{display:flex;flex-direction:column;gap:2px;flex:1}
@@ -153,6 +156,7 @@ a.tg-link:focus,a.tg-link:focus-visible{outline:2px solid var(--green);outline-o
 .panel-foot{padding:10px 12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
 .lbl{font-size:.78rem;color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
 html[lang=fa] .lbl{text-transform:none;letter-spacing:0}
+.lbl svg{width:16px;height:16px;fill:currentColor;vertical-align:-3px}
 .seg{display:flex;background:var(--inset);border-radius:8px;padding:3px;gap:3px}
 .seg button{flex:1;padding:9px 6px;border-radius:6px;font-weight:700;color:var(--muted);font-size:.88rem}
 .seg button.active{background:var(--sec-hi);color:#fff;box-shadow:0 2px 0 var(--sec-sh)}
@@ -413,7 +417,8 @@ html[dir=rtl] .ltr-inp::placeholder{text-align:right}
 .cloud-banner.hidden{display:none}
 .daily-card{border:1px solid rgba(129,182,76,.45);display:flex;flex-direction:column;gap:10px}
 .daily-top{display:flex;justify-content:space-between;gap:12px;align-items:center}
-.daily-streak{font-size:1.8rem;font-weight:800;color:#f7a531;line-height:1}
+.daily-streak{display:flex;align-items:center;gap:8px;font-size:1.15rem;font-weight:800;color:#f7a531;line-height:1.3}
+.daily-streak svg,#pf-daily svg,#daily-meta svg{width:22px;height:22px;fill:#f7a531;flex-shrink:0;vertical-align:-4px}
 .lb-you{color:var(--green);font-weight:800}
 tr.lb-me td{background:rgba(129,182,76,.16)}
 .lb-prov td{color:var(--muted)}

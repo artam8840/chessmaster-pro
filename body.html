@@ -63,9 +63,9 @@
           <div style="font-weight:800;font-size:1.15rem" data-i18n="dailyTitle"></div>
           <div id="daily-home-sub" style="color:var(--muted);font-size:.88rem;margin-top:4px"></div>
         </div>
-        <div style="text-align:center"><div class="daily-streak mono" id="daily-home-streak">0</div><div class="lbl" data-i18n="dailyStreak"></div></div>
+        <div class="daily-streak" id="daily-home-streak"></div>
       </div>
-      <div id="daily-home-count" class="mono" style="color:var(--dim)"></div>
+      <div id="daily-home-count" style="color:var(--dim)"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary" id="daily-open" type="button"><i data-icon="puzzle"></i><span data-i18n="dailyPlay"></span></button>
       </div>
@@ -104,7 +104,7 @@
     <div class="card" style="display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
         <div style="font-weight:800;font-size:1.25rem" data-i18n="lbTitle"></div>
-        <div id="lb-you" class="mono lb-you"></div>
+        <div id="lb-you" class="lb-you"></div>
       </div>
       <div class="seg" id="lb-tabs">
         <button type="button" data-lb="bullet" data-i18n="bullet"></button>
@@ -276,7 +276,7 @@
         <div class="review-box">
           <div style="font-weight:800" data-i18n="dailyTitle"></div>
           <div id="daily-status"></div>
-          <div id="daily-count" class="mono" style="color:var(--dim)"></div>
+          <div id="daily-count" style="color:var(--dim)"></div>
           <div id="daily-meta" style="color:var(--muted);font-size:.85rem"></div>
           <div class="note" data-i18n="dailyRule"></div>
           <button class="btn btn-sec" id="daily-practice" type="button" data-i18n="dailyPlay"></button>

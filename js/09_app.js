@@ -148,7 +148,7 @@ const App = {
     if (v === 'play' && P.mode === 'ai') return color === P.userColor ? this.me() : { name: P.bot.name, rating: P.bot.elo + (P.bot.plus ? '+' : ''), av: botAvatar(P.bot) };
     if (v === 'play') return { name: color === 'w' ? t('player1') : t('player2'), rating: '', av: color === 'w' ? '♔' : '♚' };
     if (v === 'puzzles') return color === this.Z.orientation ? this.me('puzzles') : { name: LANG === 'fa' ? 'پازل' : 'Puzzle', rating: '', av: '🧩' };
-    if (v === 'daily') return color === this.D.orientation ? this.me('puzzles') : { name: t('dailyTitle'), rating: this.D.puzzle ? this.D.puzzle.rating : '', av: '📅' };
+    if (v === 'daily') return color === this.D.orientation ? this.me('puzzles') : { name: t('dailyTitle'), rating: this.D.puzzle ? this.D.puzzle.rating : '', av: icon('calendar') };
     const h = this.A.game.headers || {};
     return { name: (color === 'w' ? h.White : h.Black) || (color === 'w' ? t('sideWhite') : t('sideBlack')), rating: (color === 'w' ? h.WhiteElo : h.BlackElo) || '', av: color === 'w' ? '♔' : '♚' };
   },

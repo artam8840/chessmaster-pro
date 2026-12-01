@@ -159,7 +159,7 @@ const I18N = {
     dailyKicker: 'One puzzle for everyone', dailyTitle: 'Daily puzzle', dailyPlay: 'Play today’s puzzle',
     dailyRule: 'The first result counts for the streak. A mistake fails the day; you can keep playing for practice.',
     dailySolved: 'Solved today', dailyFailed: 'Missed today — practice is still open', dailyWaiting: 'Not played yet',
-    dailyStreak: 'Streak', dailyBest: 'Best', dailyNext: 'Next puzzle in', dailyGuest: 'Saved on this device until you sign in.',
+    dailyStreak: 'in a row', dailyBest: 'best', dailyNext: 'Next puzzle in', dailyGuest: 'Saved on this device until you sign in.',
     lbTitle: 'Leaderboard', lbYou: 'Your rank', lbUnranked: 'Not ranked yet', lbEmpty: 'No established players in this list yet.',
     lbOffline: 'Rankings come from the cloud. This device is not connected, so the list is empty.',
     lbMissing: 'The leaderboard is not installed on the server yet.', lbGuest: 'Guests can look, but only signed-in players are listed.',
@@ -318,7 +318,7 @@ const I18N = {
     dailyKicker: 'یک پازل برای همه', dailyTitle: 'پازل روزانه', dailyPlay: 'پازل امروز',
     dailyRule: 'فقط نتیجهٔ اول در روند حساب می‌شود. اشتباه یعنی امروز از دست رفته؛ برای تمرین می‌توانید ادامه دهید.',
     dailySolved: 'امروز حل شد', dailyFailed: 'امروز از دست رفت — تمرین هنوز باز است', dailyWaiting: 'هنوز بازی نشده',
-    dailyStreak: 'روند', dailyBest: 'بهترین', dailyNext: 'پازل بعدی تا', dailyGuest: 'تا وقتی وارد نشده‌اید روی همین دستگاه ذخیره می‌شود.',
+    dailyStreak: 'روز پیاپی', dailyBest: 'بهترین', dailyNext: 'پازل بعدی تا', dailyGuest: 'تا وقتی وارد نشده‌اید روی همین دستگاه ذخیره می‌شود.',
     lbTitle: 'رده‌بندی', lbYou: 'رتبهٔ شما', lbUnranked: 'هنوز در رده‌بندی نیستید', lbEmpty: 'هنوز بازیکن تثبیت‌شده‌ای در این فهرست نیست.',
     lbOffline: 'رده‌بندی از پایگاه ابری می‌آید. این دستگاه وصل نیست، پس فهرست خالی است.',
     lbMissing: 'رده‌بندی هنوز روی سرور نصب نشده.', lbGuest: 'مهمان می‌تواند ببیند، اما فقط بازیکنان واردشده فهرست می‌شوند.',
@@ -420,6 +420,7 @@ const ICONS = {
   analysis: '<svg viewBox="0 0 24 24"><path d="M3 20h18v2H3v-2zm2-2V9h3v9H5zm5 0V4h3v14h-3zm5 0v-6h3v6h-3z"/></svg>',
   trophy: '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a5 5 0 0 1-4 4.9V14a4 4 0 0 1-3 3.9V20h3v2H8v-2h3v-2.1A4 4 0 0 1 8 14v-1.1A5 5 0 0 1 4 8V5h3V3zm10 4V5h1v3a3 3 0 0 1-1 2.2V7zM7 7v3.2A3 3 0 0 1 6 8V5h1v2z"/></svg>',
   calendar: '<svg viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v16H4V4h3V2zm11 8H6v8h12v-8z"/></svg>',
+  flame: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 4 5.5 4 9a4 4 0 0 1-1.2 2.9c.2-2.2-1.2-3.6-2.6-4.4.4 2.2-1 3.2-1.8 4.4-.5.8-.9 1.6-.9 2.6 0 .5.1 1 .3 1.4A5.5 5.5 0 0 1 6.5 12C6.5 7.2 12 6 12 2zm0 20a3.6 3.6 0 0 1-3.6-3.6c0-1.8 1.8-2.8 1.8-4.6 1.8 1 5.4 2.8 5.4 4.6A3.6 3.6 0 0 1 12 22z"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.8a7 7 0 0 1 0 2l2 1.8-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.8a7 7 0 0 1 0-2l-2-1.8 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9l.5-2.6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9zm12.5 3a4.5 4.5 0 0 0-2-3.7v7.4a4.5 4.5 0 0 0 2-3.7zm-2-7.8v2.1a7 7 0 0 1 0 11.4v2.1a9 9 0 0 0 0-15.6z"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2-2-2z"/></svg>',
@@ -3039,7 +3040,7 @@ const App = {
     if (v === 'play' && P.mode === 'ai') return color === P.userColor ? this.me() : { name: P.bot.name, rating: P.bot.elo + (P.bot.plus ? '+' : ''), av: botAvatar(P.bot) };
     if (v === 'play') return { name: color === 'w' ? t('player1') : t('player2'), rating: '', av: color === 'w' ? '♔' : '♚' };
     if (v === 'puzzles') return color === this.Z.orientation ? this.me('puzzles') : { name: LANG === 'fa' ? 'پازل' : 'Puzzle', rating: '', av: '🧩' };
-    if (v === 'daily') return color === this.D.orientation ? this.me('puzzles') : { name: t('dailyTitle'), rating: this.D.puzzle ? this.D.puzzle.rating : '', av: '📅' };
+    if (v === 'daily') return color === this.D.orientation ? this.me('puzzles') : { name: t('dailyTitle'), rating: this.D.puzzle ? this.D.puzzle.rating : '', av: icon('calendar') };
     const h = this.A.game.headers || {};
     return { name: (color === 'w' ? h.White : h.Black) || (color === 'w' ? t('sideWhite') : t('sideBlack')), rating: (color === 'w' ? h.WhiteElo : h.BlackElo) || '', av: color === 'w' ? '♔' : '♚' };
   },
@@ -4878,10 +4879,20 @@ const Daily = {
     };
   },
   countdown(now) {
-    const ms = Math.max(0, this.nextMidnight(now || new Date()) - (now || new Date()).getTime());
+    const at = now || new Date();
+    const ms = Math.max(0, this.nextMidnight(at) - at.getTime());
     const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
     const p = n => (n < 10 ? '0' : '') + n;
     return p(h) + ':' + p(m) + ':' + p(s);
+  },
+  formatDay(day) {
+    const [y, m, d] = day.split('-').map(Number);
+    try {
+      return new Intl.DateTimeFormat(typeof LANG !== 'undefined' && LANG === 'fa' ? 'fa-IR' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+    } catch (_) { return day; }
+  },
+  streakLine(streak, best) {
+    return icon('flame') + '<span class="tabnums">' + streak + '</span> ' + t('dailyStreak') + ' · ' + t('dailyBest') + ' <span class="tabnums">' + best + '</span>';
   },
   async puzzleFor(day) {
     const idx = await Puzzles.ensureIndex();
@@ -4896,13 +4907,13 @@ const Daily = {
     return PUZZLES[slot % PUZZLES.length];
   },
   paintCountdown() {
-    const text = t('dailyNext') + ' ' + this.countdown();
-    const a = document.getElementById('daily-home-count'); if (a) a.textContent = text;
-    const b = document.getElementById('daily-count'); if (b) b.textContent = text;
+    const html = esc(t('dailyNext')) + ' <span class="tabnums">' + this.countdown() + '</span>';
+    const a = document.getElementById('daily-home-count'); if (a) a.innerHTML = html;
+    const b = document.getElementById('daily-count'); if (b) b.innerHTML = html;
   },
   paintHome() {
     const s = this.state();
-    const el = document.getElementById('daily-home-streak'); if (el) el.textContent = String(s.streak);
+    const el = document.getElementById('daily-home-streak'); if (el) el.innerHTML = this.streakLine(s.streak, s.best);
     const sub = document.getElementById('daily-home-sub');
     if (sub) {
       const key = s.outcome === 'solved' ? 'dailySolved' : s.outcome === 'failed' ? 'dailyFailed' : 'dailyWaiting';
@@ -4913,7 +4924,7 @@ const Daily = {
   paintProfile() {
     const s = this.state();
     const el = document.getElementById('pf-daily');
-    if (el) el.textContent = t('dailyTitle') + ': ' + t('dailyStreak') + ' ' + s.streak + ' · ' + t('dailyBest') + ' ' + s.best;
+    if (el) el.innerHTML = this.streakLine(s.streak, s.best);
   },
   saveLocal(outcome) {
     const today = this.dayKey(new Date());
@@ -4958,6 +4969,7 @@ Object.assign(App, {
     try { data = await Backend.api.rpc('leaderboard', { p_kind: this.lbKind, p_limit: 100 }); }
     catch (e) { missing = cloudMissing(e); if (!missing) console.info('[leaderboard]', e && e.message); }
     if (gen !== this._lbGen) return;
+    const signedIn = !!(Backend.currentUser && Backend.currentUser());
     if (!data || data.ok === false || missing) {
       if (note) { note.textContent = t(missing ? 'lbMissing' : 'lbOffline'); note.classList.remove('hidden'); }
       if (table) table.innerHTML = '';
@@ -4965,18 +4977,18 @@ Object.assign(App, {
       return;
     }
     if (note) {
-      note.textContent = Backend.currentUser() ? '' : t('lbGuest');
-      note.classList.toggle('hidden', !!Backend.currentUser());
+      note.textContent = signedIn ? '' : t('lbGuest');
+      note.classList.toggle('hidden', signedIn);
     }
     const head = `<thead><tr><th>${esc(t('lbRank'))}</th><th>${esc(t('lbPlayer'))}</th><th>${esc(t('rating'))}</th><th>${esc(t('lbGames'))}</th><th class="hide-m">${esc(t('lbPeak'))}</th></tr></thead>`;
-    const row = r => `<tr class="${r.you ? 'lb-me' : ''}${r.provisional ? ' lb-prov' : ''}"><td class="mono">${r.rank == null ? '—' : r.rank}</td><td><span class="avatar" style="width:28px;height:28px;font-size:16px">${esc(App.avatarGlyph(r.avatar || 0))}</span> ${esc(r.display_name || r.username || '')} <span class="mono" style="color:var(--dim)">@${esc(r.username || '')}</span></td><td class="mono">${r.provisional ? '?' : r.rating}</td><td class="mono">${r.games}</td><td class="mono hide-m">${r.peak}</td></tr>`;
+    const row = r => `<tr class="${signedIn && r.you ? 'lb-me' : ''}${r.provisional ? ' lb-prov' : ''}"><td class="tabnums">${r.rank == null ? '—' : r.rank}</td><td><span class="avatar" style="width:28px;height:28px;font-size:16px">${esc(App.avatarGlyph(r.avatar || 0))}</span> ${esc(r.display_name || r.username || '')} <span class="ltr" style="color:var(--dim)">@${esc(r.username || '')}</span></td><td class="tabnums">${r.provisional ? '?' : r.rating}</td><td class="tabnums">${r.games}</td><td class="tabnums hide-m">${r.peak}</td></tr>`;
     const rows = data.rows || [];
     if (table) table.innerHTML = head + '<tbody>' + (rows.length ? rows.map(row).join('') : `<tr><td colspan="5" class="lb-empty">${esc(t('lbEmpty'))}</td></tr>`) + '</tbody>';
     const extra = data.provisional_rows || [];
     if (wrap) wrap.classList.toggle('hidden', !extra.length);
     if (prov) prov.innerHTML = extra.length ? head + '<tbody>' + extra.map(row).join('') + '</tbody>' : '';
     if (you) {
-      if (!data.me) you.textContent = Backend.currentUser() ? t('lbUnranked') : '';
+      if (!signedIn || !data.me) you.textContent = signedIn && !data.me ? t('lbUnranked') : '';
       else if (data.me.provisional) you.textContent = t('lbUnranked');
       else you.textContent = t('lbYou') + ' ' + data.me.rank;
     }
@@ -5038,7 +5050,7 @@ Object.assign(App, {
     const outcome = D.locked || s.outcome;
     if (status) status.textContent = outcome === 'solved' ? t('dailySolved') : outcome === 'failed' ? t('dailyFailed') : t('dailyWaiting');
     const meta = $('daily-meta');
-    if (meta && D.puzzle) meta.textContent = t('dailyStreak') + ' ' + s.streak + ' · ' + t('dailyBest') + ' ' + s.best + ' · ' + D.puzzle.rating;
+    if (meta && D.puzzle) meta.innerHTML = esc(Daily.formatDay(s.day)) + ' · ' + Daily.streakLine(s.streak, s.best) + ' · <span class="tabnums">' + D.puzzle.rating + '</span>';
     Daily.paintCountdown();
   }
 });

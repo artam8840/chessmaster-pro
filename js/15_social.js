@@ -60,10 +60,20 @@ const Daily = {
     };
   },
   countdown(now) {
-    const ms = Math.max(0, this.nextMidnight(now || new Date()) - (now || new Date()).getTime());
+    const at = now || new Date();
+    const ms = Math.max(0, this.nextMidnight(at) - at.getTime());
     const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
     const p = n => (n < 10 ? '0' : '') + n;
     return p(h) + ':' + p(m) + ':' + p(s);
+  },
+  formatDay(day) {
+    const [y, m, d] = day.split('-').map(Number);
+    try {
+      return new Intl.DateTimeFormat(typeof LANG !== 'undefined' && LANG === 'fa' ? 'fa-IR' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+    } catch (_) { return day; }
+  },
+  streakLine(streak, best) {
+    return icon('flame') + '<span class="tabnums">' + streak + '</span> ' + t('dailyStreak') + ' · ' + t('dailyBest') + ' <span class="tabnums">' + best + '</span>';
   },
   async puzzleFor(day) {
     const idx = await Puzzles.ensureIndex();
@@ -78,13 +88,13 @@ const Daily = {
     return PUZZLES[slot % PUZZLES.length];
   },
   paintCountdown() {
-    const text = t('dailyNext') + ' ' + this.countdown();
-    const a = document.getElementById('daily-home-count'); if (a) a.textContent = text;
-    const b = document.getElementById('daily-count'); if (b) b.textContent = text;
+    const html = esc(t('dailyNext')) + ' <span class="tabnums">' + this.countdown() + '</span>';
+    const a = document.getElementById('daily-home-count'); if (a) a.innerHTML = html;
+    const b = document.getElementById('daily-count'); if (b) b.innerHTML = html;
   },
   paintHome() {
     const s = this.state();
-    const el = document.getElementById('daily-home-streak'); if (el) el.textContent = String(s.streak);
+    const el = document.getElementById('daily-home-streak'); if (el) el.innerHTML = this.streakLine(s.streak, s.best);
     const sub = document.getElementById('daily-home-sub');
     if (sub) {
       const key = s.outcome === 'solved' ? 'dailySolved' : s.outcome === 'failed' ? 'dailyFailed' : 'dailyWaiting';
@@ -95,7 +105,7 @@ const Daily = {
   paintProfile() {
     const s = this.state();
     const el = document.getElementById('pf-daily');
-    if (el) el.textContent = t('dailyTitle') + ': ' + t('dailyStreak') + ' ' + s.streak + ' · ' + t('dailyBest') + ' ' + s.best;
+    if (el) el.innerHTML = this.streakLine(s.streak, s.best);
   },
   saveLocal(outcome) {
     const today = this.dayKey(new Date());
@@ -140,6 +150,7 @@ Object.assign(App, {
     try { data = await Backend.api.rpc('leaderboard', { p_kind: this.lbKind, p_limit: 100 }); }
     catch (e) { missing = cloudMissing(e); if (!missing) console.info('[leaderboard]', e && e.message); }
     if (gen !== this._lbGen) return;
+    const signedIn = !!(Backend.currentUser && Backend.currentUser());
     if (!data || data.ok === false || missing) {
       if (note) { note.textContent = t(missing ? 'lbMissing' : 'lbOffline'); note.classList.remove('hidden'); }
       if (table) table.innerHTML = '';
@@ -147,18 +158,18 @@ Object.assign(App, {
       return;
     }
     if (note) {
-      note.textContent = Backend.currentUser() ? '' : t('lbGuest');
-      note.classList.toggle('hidden', !!Backend.currentUser());
+      note.textContent = signedIn ? '' : t('lbGuest');
+      note.classList.toggle('hidden', signedIn);
     }
     const head = `<thead><tr><th>${esc(t('lbRank'))}</th><th>${esc(t('lbPlayer'))}</th><th>${esc(t('rating'))}</th><th>${esc(t('lbGames'))}</th><th class="hide-m">${esc(t('lbPeak'))}</th></tr></thead>`;
-    const row = r => `<tr class="${r.you ? 'lb-me' : ''}${r.provisional ? ' lb-prov' : ''}"><td class="mono">${r.rank == null ? '—' : r.rank}</td><td><span class="avatar" style="width:28px;height:28px;font-size:16px">${esc(App.avatarGlyph(r.avatar || 0))}</span> ${esc(r.display_name || r.username || '')} <span class="mono" style="color:var(--dim)">@${esc(r.username || '')}</span></td><td class="mono">${r.provisional ? '?' : r.rating}</td><td class="mono">${r.games}</td><td class="mono hide-m">${r.peak}</td></tr>`;
+    const row = r => `<tr class="${signedIn && r.you ? 'lb-me' : ''}${r.provisional ? ' lb-prov' : ''}"><td class="tabnums">${r.rank == null ? '—' : r.rank}</td><td><span class="avatar" style="width:28px;height:28px;font-size:16px">${esc(App.avatarGlyph(r.avatar || 0))}</span> ${esc(r.display_name || r.username || '')} <span class="ltr" style="color:var(--dim)">@${esc(r.username || '')}</span></td><td class="tabnums">${r.provisional ? '?' : r.rating}</td><td class="tabnums">${r.games}</td><td class="tabnums hide-m">${r.peak}</td></tr>`;
     const rows = data.rows || [];
     if (table) table.innerHTML = head + '<tbody>' + (rows.length ? rows.map(row).join('') : `<tr><td colspan="5" class="lb-empty">${esc(t('lbEmpty'))}</td></tr>`) + '</tbody>';
     const extra = data.provisional_rows || [];
     if (wrap) wrap.classList.toggle('hidden', !extra.length);
     if (prov) prov.innerHTML = extra.length ? head + '<tbody>' + extra.map(row).join('') + '</tbody>' : '';
     if (you) {
-      if (!data.me) you.textContent = Backend.currentUser() ? t('lbUnranked') : '';
+      if (!signedIn || !data.me) you.textContent = signedIn && !data.me ? t('lbUnranked') : '';
       else if (data.me.provisional) you.textContent = t('lbUnranked');
       else you.textContent = t('lbYou') + ' ' + data.me.rank;
     }
@@ -220,7 +231,7 @@ Object.assign(App, {
     const outcome = D.locked || s.outcome;
     if (status) status.textContent = outcome === 'solved' ? t('dailySolved') : outcome === 'failed' ? t('dailyFailed') : t('dailyWaiting');
     const meta = $('daily-meta');
-    if (meta && D.puzzle) meta.textContent = t('dailyStreak') + ' ' + s.streak + ' · ' + t('dailyBest') + ' ' + s.best + ' · ' + D.puzzle.rating;
+    if (meta && D.puzzle) meta.innerHTML = esc(Daily.formatDay(s.day)) + ' · ' + Daily.streakLine(s.streak, s.best) + ' · <span class="tabnums">' + D.puzzle.rating + '</span>';
     Daily.paintCountdown();
   }
 });

@@ -198,6 +198,8 @@ async function run(browser) {
   await page.waitForFunction(() => /Nima/.test(document.getElementById('lb-table').innerText));
   ok('leaderboard ranks established players and separates provisional ones', /Nima/.test(await page.locator('#lb-table').innerText()) && /New/.test(await page.locator('#lb-prov').innerText()) && !/New/.test(await page.locator('#lb-table').innerText()));
   ok('a guest is told they are not listed', /مهمان|Guest/.test(await page.locator('#lb-note').innerText()));
+  ok('a guest is not given a personal rank', (await page.locator('#lb-you').innerText()).trim() === '' && await page.locator('tr.lb-me').count() === 0);
+  await page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 1, lang: 'fa' }), 'rk' + Math.floor(Math.random() * 1e6));
   await page.unroute('**/rest/v1/rpc/leaderboard**');
   await page.route('**/rest/v1/rpc/leaderboard**', route => route.fulfill({
     status: 200, contentType: 'application/json',
