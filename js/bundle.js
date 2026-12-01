@@ -188,7 +188,8 @@ const I18N = {
     copied: 'Copied!', copyManual: 'Copying is blocked here. Select the text and copy it manually.', invalidFen: 'Invalid FEN', invalidPgn: 'Could not parse that PGN.', loaded: 'Loaded', nothingToImport: 'Paste a PGN or FEN first.',
     reviewing: 'Analyzing moves…', reviewDone: 'Review complete', reviewNeedMoves: 'Play at least one move first.', accuracy: 'Accuracy', whiteAcc: 'White', blackAcc: 'Black',
     reviewBusy: 'Review in progress…', engineLoading: 'Loading engine…', engineSF: 'Stockfish (Web Worker)', engineFB: 'Built-in engine (offline fallback)', engineNone: 'Engine unavailable',
-    c_brilliant: 'Brilliant', c_great: 'Great', c_best: 'Best', c_good: 'Good', c_inaccuracy: 'Inaccuracy', c_mistake: 'Mistake', c_blunder: 'Blunder', c_book: 'Book', c_forced: 'Forced',
+    c_brilliant: 'Brilliant', c_great: 'Great', c_best: 'Best', c_excellent: 'Excellent', c_good: 'Good', c_inaccuracy: 'Inaccuracy', c_mistake: 'Mistake', c_blunder: 'Blunder', c_book: 'Book', c_forced: 'Forced',
+    analyzeGame: 'Analyze game', reviewFast: 'Fast', reviewDeep: 'Deep', reviewSpeed: 'Depth', retryMove: 'Retry this move', cancelReview: 'Cancel', showBest: 'Show best move', engineLine: 'Engine line',
     wasBest: 'was the best move', isA: 'is a', bestWas: 'Best was',
     pzYourTurn: '{side} to move', pzFind: 'Find the best move!', pzCorrect: 'Correct!', pzKeep: 'Keep going…', pzSolved: 'Puzzle solved!', pzWrong: 'Incorrect', pzTryAgain: 'Try again or view the solution.',
     pzHintUsed: 'Hint used — this puzzle will not raise your rating.', pzWatch: 'Watch the solution…', pzDoneAll: 'All puzzles in this theme solved — repeating.',
@@ -336,7 +337,8 @@ const I18N = {
     copied: 'کپی شد!', copyManual: 'کپی خودکار اینجا مسدود است. متن را انتخاب و دستی کپی کنید.', invalidFen: 'FEN نامعتبر است', invalidPgn: 'PGN قابل خواندن نیست.', loaded: 'بارگذاری شد', nothingToImport: 'ابتدا PGN یا FEN را بچسبانید.',
     reviewing: 'در حال تحلیل حرکات…', reviewDone: 'بررسی کامل شد', reviewNeedMoves: 'ابتدا حداقل یک حرکت انجام دهید.', accuracy: 'دقت', whiteAcc: 'سفید', blackAcc: 'سیاه',
     reviewBusy: 'بررسی در حال انجام است…', engineLoading: 'در حال بارگذاری موتور…', engineSF: 'Stockfish (وب‌ورکر)', engineFB: 'موتور داخلی (حالت آفلاین)', engineNone: 'موتور در دسترس نیست',
-    c_brilliant: 'درخشان', c_great: 'عالی', c_best: 'بهترین', c_good: 'خوب', c_inaccuracy: 'نادقیق', c_mistake: 'اشتباه', c_blunder: 'اشتباه فاحش', c_book: 'کتابی', c_forced: 'اجباری',
+    c_brilliant: 'درخشان', c_great: 'عالی', c_best: 'بهترین', c_excellent: 'ممتاز', c_good: 'خوب', c_inaccuracy: 'نادقیق', c_mistake: 'اشتباه', c_blunder: 'اشتباه فاحش', c_book: 'کتابی', c_forced: 'اجباری',
+    analyzeGame: 'تحلیل بازی', reviewFast: 'سریع', reviewDeep: 'عمیق', reviewSpeed: 'عمق', retryMove: 'این حرکت را دوباره بزن', cancelReview: 'لغو', showBest: 'نمایش بهترین حرکت', engineLine: 'خط موتور',
     wasBest: 'بهترین حرکت بود', isA: '', bestWas: 'بهترین حرکت:',
     pzYourTurn: 'نوبت {side}', pzFind: 'بهترین حرکت را پیدا کنید!', pzCorrect: 'درست است!', pzKeep: 'ادامه بده…', pzSolved: 'پازل حل شد!', pzWrong: 'اشتباه', pzTryAgain: 'دوباره تلاش کنید یا جواب را ببینید.',
     pzHintUsed: 'از راهنما استفاده شد — ریتینگ این پازل افزایش نمی‌یابد.', pzWatch: 'جواب را ببینید…', pzDoneAll: 'همه پازل‌های این موضوع حل شده‌اند — تکرار.',
@@ -434,6 +436,7 @@ const CLASS_META = {
   brilliant:  { color: '#1baca6', glyph: '!!' },
   great:      { color: '#5c8bb0', glyph: '!' },
   best:       { color: '#81b64c', glyph: '★' },
+  excellent:  { color: '#96bc4b', glyph: '!' },
   good:       { color: '#77915f', glyph: '✓' },
   book:       { color: '#a88865', glyph: '≡' },
   forced:     { color: '#97a0a7', glyph: '→' },
@@ -526,7 +529,7 @@ const Store = {
       ratings: { bullet: r(), blitz: r(), rapid: r(), puzzles: Object.assign(r(), { elo: 1200, peak: 1200, history: [1200] }) },
       puzzle: { solved: [], bits: '', streak: 0, bestStreak: 0, attempts: 0 },
       recent: [],
-      settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa' },
+      settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa', reviewSpeed: 'fast' },
       setup: { mode: 'ai', bot: 'kian', color: 'r', tc: '600,0', rated: true, autoFlip: false }
     };
   },
@@ -2510,18 +2513,27 @@ const Review = {
     const recapture = c.moves({ verbose: true }).some(x => x.to === ply.to && x.captured);
     return !recapture;
   },
+  /** Win% loss bands (mover's win% before minus after). The top engine move, or a loss under 2, is Best.
+      Excellent < 5, Good < 10, Inaccuracy < 20, Mistake < 30, otherwise Blunder.
+      Brilliant: the engine's only top move, a real sacrifice, and the mover stays at least 45 win% (and was under 97).
+      Great: the top move is at least 18 win% better than the second line (staying above 40), or it turns a position under 35 into one of at least 50.
+      Missing a forced mate (mate score before, not the mating move, and not still mating) is always a Blunder. */
   classify(ply, before, after, idx, game) {
-    // before/after: {score (White POV), best (uci), second (White POV score|null)}
-    const mover = ply.color, sign = mover === 'w' ? 1 : -1;
+    const mover = ply.color;
     const wb = mover === 'w' ? this.winPct(before.score) : 100 - this.winPct(before.score);
     const wa = mover === 'w' ? this.winPct(after.score) : 100 - this.winPct(after.score);
     const loss = Math.max(0, wb - wa);
     const acc = this.moveAccuracy(loss);
     const legalCount = new Chess(ply.fenBefore).moves().length;
     if (legalCount === 1) return { cls: 'forced', loss, acc: 100 };
-    if (idx < 20 && Openings.lookupFen(ply.fenAfter) && loss < 10) return { cls: 'book', loss, acc: Math.max(acc, 90) };
+    if (idx < 20 && typeof Openings !== 'undefined' && Openings.lookupFen(ply.fenAfter) && loss < 10) return { cls: 'book', loss, acc: Math.max(acc, 90) };
+    const mateFor = (s) => s && s.type === 'mate' && ((mover === 'w' && s.value > 0) || (mover === 'b' && s.value < 0));
+    if (mateFor(before.score) && before.best && before.best !== ply.uci && !mateFor(after.score)) {
+      const hard = Math.max(loss, 30);
+      return { cls: 'blunder', loss: hard, acc: this.moveAccuracy(hard) };
+    }
     if (after.terminal === 'mate') return { cls: 'best', loss: 0, acc: 100 };
-    const isBest = before.best === ply.uci || loss < 0.6;
+    const isBest = before.best === ply.uci || loss < 2;
     let cls;
     if (isBest) {
       cls = 'best';
@@ -2530,17 +2542,35 @@ const Review = {
       else if (secondWin !== null && before.best === ply.uci && wb - secondWin >= 18 && wa >= 40) cls = 'great';
       else if (wb < 35 && wa >= 50 && before.best === ply.uci) cls = 'great';
     }
-    else if (loss < 5) cls = 'good';
-    else if (loss < 10) cls = 'inaccuracy';
-    else if (loss < 20) cls = 'mistake';
+    else if (loss < 5) cls = 'excellent';
+    else if (loss < 10) cls = 'good';
+    else if (loss < 20) cls = 'inaccuracy';
+    else if (loss < 30) cls = 'mistake';
     else cls = 'blunder';
-    // mate-related corrections: missing a forced mate while still winning big is at most a mistake
-    if ((cls === 'blunder') && wa > 85) cls = 'inaccuracy';
-    void sign;
+    if (cls === 'blunder' && wa > 85) cls = 'inaccuracy';
     return { cls, loss, acc };
   },
+  speedOf(name) { return name === 'deep' ? { depth: 14, movetime: 700, id: 'deep' } : { depth: 8, movetime: 220, id: 'fast' }; },
+  cacheKey(game, speed) { return (speed || 'fast') + '|' + game.startFen + '|' + game.plies.map(p => p.uci).join(' '); },
+  cacheGet(key) {
+    try {
+      const all = JSON.parse(SafeStorage.getItem('chessmaster_review_v1') || '{}');
+      return all[key] || null;
+    } catch (_) { return null; }
+  },
+  cacheSet(key, review) {
+    try {
+      const all = JSON.parse(SafeStorage.getItem('chessmaster_review_v1') || '{}');
+      const slim = { evals: review.evals.map(e => ({ score: e.score, best: e.best, second: e.second, terminal: e.terminal, pv: (e.pv || []).slice(0, 6) })), moves: review.moves, accuracy: review.accuracy, counts: review.counts, fenKey: review.fenKey, speed: review.speed };
+      all[key] = slim;
+      const keys = Object.keys(all);
+      while (keys.length > 12) delete all[keys.shift()];
+      SafeStorage.setItem('chessmaster_review_v1', JSON.stringify(all));
+    } catch (_) { }
+  },
   /** Run engine over every position; reports progress; returns review object or null if cancelled. */
-  async run(game, { onProgress, token } = {}) {
+  async run(game, { onProgress, token, speed } = {}) {
+    const pace = this.speedOf(speed);
     const n = game.length; const evals = new Array(n + 1);
     await Engines.analyst.init();
     Engines.analyst.cancelAll();
@@ -2550,7 +2580,7 @@ const Review = {
       if (c.in_checkmate()) evals[i] = { score: { type: 'mate', value: turn === 'w' ? -1 : 1 }, best: null, second: null, terminal: 'mate' };
       else if (c.in_stalemate() || c.insufficient_material()) evals[i] = { score: { type: 'cp', value: 0 }, best: null, second: null, terminal: 'draw' };
       else {
-        const r = await Engines.analyst.search({ fen, depth: CFG.REVIEW_DEPTH, movetime: CFG.REVIEW_MOVETIME, multipv: 2 });
+        const r = await Engines.analyst.search({ fen, depth: pace.depth, movetime: pace.movetime, multipv: 2 });
         if (token && token.cancelled) return null;
         if (r.cancelled && !(r.lines && r.lines.length)) return null;
         const l1 = r.lines[0], l2 = r.lines[1];
@@ -2565,7 +2595,7 @@ const Review = {
       moves.push({ ...res, best: evals[i - 1].best, bestSan: this.uciToSan(ply.fenBefore, evals[i - 1].best) });
       acc[ply.color].push(res.acc); counts[ply.color][res.cls] = (counts[ply.color][res.cls] || 0) + 1;
     }
-    return { evals, moves, accuracy: { w: this.aggregate(acc.w), b: this.aggregate(acc.b) }, counts, fenKey: game.startFen + '|' + game.plies.map(p => p.uci).join(' ') };
+    return { evals, moves, accuracy: { w: this.aggregate(acc.w), b: this.aggregate(acc.b) }, counts, speed: pace.id, fenKey: game.startFen + '|' + game.plies.map(p => p.uci).join(' ') };
   },
   uciToSan(fen, uci) { if (!uci) return null; try { const c = new Chess(fen); const m = c.move(Rules.parseUci(uci)); return m ? m.san : null; } catch (_) { return null; } }
 };
@@ -3241,26 +3271,41 @@ const App = {
     if (this.view === 'play' && !this.P.over) { toast(t('reviewOnlyOver')); return; }
     if (!c.game.length) { toast(t('reviewNeedMoves')); return; }
     if (this.reviewing) { toast(t('reviewBusy')); return; }
-    const key = c.game.startFen + '|' + c.game.plies.map(p => p.uci).join(' ');
-    if (c.review && c.review.fenKey === key) { this.goToPly(0); return; }
+    const speed = (Store.data.settings && Store.data.settings.reviewSpeed) === 'deep' ? 'deep' : 'fast';
+    const key = Review.cacheKey(c.game, speed);
+    const cached = Review.cacheGet(key);
+    if (cached) { c.review = cached; c.reviewProgress = 1; toast(t('reviewDone')); if (this.ctx() === c) this.refresh(false); return cached; }
+    if (c.review && c.review.fenKey === key.split('|').slice(1).join('|') && c.review.speed === speed) { this.refresh(false); return c.review; }
     const token = { cancelled: false }; this.reviewToken = token; this.reviewing = true; c.review = null; c.reviewProgress = 0;
     ++this.evalGen;
     this.renderGamePanel();
     const game = c.game.clone();
-    const res = await Review.run(game, { token, onProgress: (f, i, ev) => { if (token.cancelled) return; c.reviewProgress = f; const bar = document.getElementById('rv-progress'); if (bar) bar.style.width = Math.round(f * 100) + '%'; if (this.ctx() === c && c.viewPly === i) this.setEvalBar(ev.score); } });
-    if (token.cancelled || this.reviewToken !== token) return;
+    const res = await Review.run(game, { token, speed, onProgress: (f, i, ev) => { if (token.cancelled) return; c.reviewProgress = f; const bar = document.getElementById('rv-progress'); if (bar) bar.style.width = Math.round(f * 100) + '%'; if (this.ctx() === c && c.viewPly === i) this.setEvalBar(ev.score); } });
+    if (token.cancelled || this.reviewToken !== token) return null;
     this.reviewing = false; this.reviewToken = null;
-    if (!res) { this.renderGamePanel(); return; }
-    const nowKey = c.game.startFen + '|' + c.game.plies.map(p => p.uci).join(' ');
-    if (nowKey !== res.fenKey) { this.renderGamePanel(); return; } // game changed while reviewing
-    c.review = res; toast(t('reviewDone'));
+    if (!res) { this.renderGamePanel(); return null; }
+    const nowKey = Review.cacheKey(c.game, speed);
+    if (nowKey !== speed + '|' + res.fenKey) { this.renderGamePanel(); return null; }
+    c.review = res; Review.cacheSet(nowKey, res); toast(t('reviewDone'));
     if (this.ctx() === c) { c.viewPly = Math.min(c.viewPly, c.game.length); this.refresh(false); }
+    return res;
+  },
+  retryReviewedMove() {
+    const c = this.ctx();
+    if (!c || !c.game || c.viewPly < 1) return;
+    const back = c.viewPly - 1;
+    if (this.view === 'analysis') { this.goToPly(back); return; }
+    const g = c.game.clone(); g.truncate(back);
+    this.loadIntoAnalysis(g, t('retryMove'));
+    this.refresh(false);
   },
   reviewArrow() {
-    const c = this.ctx(); if (!c.review || this.view === 'puzzles' || c.viewPly < 1) return [];
-    const m = c.review.moves[c.viewPly - 1]; if (!m || !m.best) return [];
-    if (['inaccuracy', 'mistake', 'blunder'].includes(m.cls)) return [{ from: m.best.slice(0, 2), to: m.best.slice(2, 4), color: '#5fae3c' }];
-    return [];
+    if (this._showBest === false) return [];
+    const c = this.ctx(); if (!c.review || this.view === 'puzzles') return [];
+    const ev = c.review.evals[c.viewPly];
+    const uci = ev && ev.best;
+    if (!uci || uci.length < 4) return [];
+    return [{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: '#5fae3c' }];
   },
   applyReviewOverlay() {
     const c = this.ctx();
@@ -3274,12 +3319,13 @@ const App = {
     if (this.view === 'puzzles') { wrap.classList.add('hidden'); return; }
     if (this.reviewing && this.reviewToken && this.ctx() === c && c.reviewProgress !== undefined && !c.review) {
       wrap.classList.remove('hidden');
-      wrap.innerHTML = `<div class="review-box"><div style="font-weight:800;display:flex;gap:8px;align-items:center"><div class="spinner" style="width:18px;height:18px;border-width:3px"></div>${esc(t('reviewing'))}</div><div class="progress"><div id="rv-progress" style="width:${Math.round((c.reviewProgress || 0) * 100)}%"></div></div></div>`;
+      wrap.innerHTML = `<div class="review-box"><div style="font-weight:800;display:flex;gap:8px;align-items:center;justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span class="spinner" style="width:18px;height:18px;border-width:3px"></span>${esc(t('reviewing'))}</span><button type="button" class="btn btn-sec btn-sm" id="rv-cancel">${esc(t('cancelReview'))}</button></div><div class="progress"><div id="rv-progress" style="width:${Math.round((c.reviewProgress || 0) * 100)}%"></div></div></div>`;
+      const cancel = document.getElementById('rv-cancel'); if (cancel) cancel.addEventListener('click', () => this.cancelReview());
       return;
     }
     if (!c.review) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
     const R = c.review; wrap.classList.remove('hidden');
-    const order = ['brilliant', 'great', 'best', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
+    const order = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
     const rows = order.map(k => `<tr><td class="mono">${R.counts.w[k] || 0}</td><td><span class="cn">${badgeSVG(k)}${esc(t('c_' + k))}</span></td><td class="mono">${R.counts.b[k] || 0}</td></tr>`).join('');
     // eval graph
     const n = R.evals.length; const W = 300, H = 70;
@@ -3291,14 +3337,19 @@ const App = {
     if (c.viewPly > 0 && R.moves[c.viewPly - 1]) {
       const m = R.moves[c.viewPly - 1], p = c.game.plies[c.viewPly - 1];
       const bad = ['inaccuracy', 'mistake', 'blunder'].includes(m.cls);
-      note = `<div class="review-note">${badgeSVG(m.cls)}<span><b>${esc(p.san)}</b> ${LANG === 'fa' ? '' : esc(['best', 'brilliant', 'great'].includes(m.cls) ? 'is' : 'is')} ${esc(t('c_' + m.cls))}${bad && m.bestSan ? ` — ${esc(t('bestWas'))} <b style="color:var(--green)">${esc(m.bestSan)}</b>` : ''}</span></div>`;
+      const pv = ((R.evals[c.viewPly - 1] && R.evals[c.viewPly - 1].pv) || []).slice(0, 6).join(' ');
+      note = `<div class="review-note">${badgeSVG(m.cls)}<span><b>${esc(p.san)}</b> ${esc(t('c_' + m.cls))}${bad && m.bestSan ? ` — ${esc(t('bestWas'))} <b style="color:var(--green)">${esc(m.bestSan)}</b>` : ''}${pv ? `<div class="engine-line">${esc(t('engineLine'))}: <span class="mono ltr">${esc(pv)}</span></div>` : ''}</span></div><button type="button" class="btn btn-sec btn-sm" id="rv-retry">${esc(t('retryMove'))}</button>`;
     }
+    const showBest = this._showBest !== false;
     wrap.innerHTML = `<div class="review-box">
       <div class="acc-row"><div class="acc w"><div class="v mono">${R.accuracy.w ?? '—'}</div><div class="n">${esc(t('accuracy'))} · ${esc(t('whiteAcc'))}</div></div><div class="acc b"><div class="v mono">${R.accuracy.b ?? '—'}</div><div class="n">${esc(t('accuracy'))} · ${esc(t('blackAcc'))}</div></div></div>
       <svg class="graph" id="rv-graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${area}" fill="#fff"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="#888" stroke-width=".6" stroke-dasharray="3 3"/>${dots}<line x1="${mx}" y1="0" x2="${mx}" y2="${H}" stroke="#81b64c" stroke-width="1.6"/></svg>
+      <label class="toggle" style="padding:0;font-size:.82rem"><span>${esc(t('showBest'))}</span><input type="checkbox" id="chk-review-arrow"${showBest ? ' checked' : ''}></label>
       ${note}
-      <details><summary style="cursor:pointer;font-size:.82rem;color:var(--muted);font-weight:700">${esc(t('gameReview'))}</summary><table class="cls-table">${rows}</table></details></div>`;
+      <details open><summary style="cursor:pointer;font-size:.82rem;color:var(--muted);font-weight:700">${esc(t('gameReview'))}</summary><table class="cls-table">${rows}</table></details></div>`;
     $('rv-graph').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); this.goToPly(Math.round((e.clientX - r.left) / r.width * (n - 1))); });
+    const retry = document.getElementById('rv-retry'); if (retry) retry.addEventListener('click', () => this.retryReviewedMove());
+    const arrow = document.getElementById('chk-review-arrow'); if (arrow) arrow.addEventListener('change', () => { this._showBest = arrow.checked; this.applyReviewOverlay(); });
   },
 
   /* ---------- ANALYSIS ---------- */
@@ -3496,7 +3547,7 @@ const App = {
     }).join('');
     this.renderChart();
     const tb = $('recent-body');
-    tb.innerHTML = d.recent.length ? d.recent.map((g, i) => `<tr><td style="font-weight:700">${esc(g.opp)}</td><td><span class="res ${g.res}">${esc(t(g.res === 'W' ? 'win' : g.res === 'L' ? 'loss' : 'draw'))}</span></td><td class="mono hide-m">${esc(g.tc)}</td><td class="mono">${g.delta === null || g.delta === undefined ? '—' : g.delta >= 0 ? `<span class="dpos">+${g.delta}</span>` : `<span class="dneg">${g.delta}</span>`}</td><td class="mono hide-m" style="color:var(--dim)">${esc(g.date)}</td><td><button class="btn btn-sec btn-sm" data-recent="${i}">${esc(t('review'))}</button></td></tr>`).join('')
+    tb.innerHTML = d.recent.length ? d.recent.map((g, i) => `<tr><td style="font-weight:700">${esc(g.opp)}</td><td><span class="res ${g.res}">${esc(t(g.res === 'W' ? 'win' : g.res === 'L' ? 'loss' : 'draw'))}</span></td><td class="mono hide-m">${esc(g.tc)}</td><td class="mono">${g.delta === null || g.delta === undefined ? '—' : g.delta >= 0 ? `<span class="dpos">+${g.delta}</span>` : `<span class="dneg">${g.delta}</span>`}</td><td class="mono hide-m" style="color:var(--dim)">${esc(g.date)}</td><td><button class="btn btn-sec btn-sm" data-recent="${i}">${esc(t('analyzeGame'))}</button></td></tr>`).join('')
       : `<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:20px">${esc(t('noGames'))}</td></tr>`;
   },
   chartCat: 'rapid',
@@ -3523,7 +3574,7 @@ const App = {
       const tc = e.target.closest('#panel-setup [data-tc]'); if (tc) { Store.data.setup.tc = tc.dataset.tc; Store.save(); this.renderSetup(); return; }
       const th = e.target.closest('[data-theme]'); if (th) { this.setTheme(th.dataset.theme); return; }
       const ps = e.target.closest('[data-pieces]'); if (ps) { this.setPieces(ps.dataset.pieces); return; }
-      const rc = e.target.closest('[data-recent]'); if (rc) { const g = Store.data.recent[+rc.dataset.recent]; const gs = new GameState(); if (g && gs.loadPgn(g.pgn)) { this.loadIntoAnalysis(gs); this.A.viewPly = 0; this.refresh(false); } else toast(t('invalidPgn')); return; }
+      const rc = e.target.closest('[data-recent]'); if (rc) { const g = Store.data.recent[+rc.dataset.recent]; const gs = new GameState(); if (g && gs.loadPgn(g.pgn)) { this.loadIntoAnalysis(gs, g.opp || t('analyzeGame')); this.A.viewPly = gs.length; this.refresh(false); this.startReview(); } else toast(t('invalidPgn')); return; }
       const ct = e.target.closest('#chart-tabs [data-ct]'); if (ct) { this.chartCat = ct.dataset.ct; this.renderChart(); return; }
       const io = e.target.closest('#io-seg [data-io]'); if (io) { this.setIOTab(io.dataset.io); return; }
       const rcard = e.target.closest('[data-rc]'); if (rcard) { if (rcard.dataset.rc === 'puzzles') this.show('puzzles'); else { const map = { bullet: '60,0', blitz: '180,2', rapid: '600,0' }; Store.data.setup.tc = map[rcard.dataset.rc]; Store.save(); this.renderSetup(); this.showSetup(); } return; }
@@ -3540,6 +3591,11 @@ const App = {
     on('nav-first', () => this.goToPly(0)); on('nav-prev', () => this.step(-1)); on('nav-next', () => this.step(1)); on('nav-last', () => this.goToPly(this.ctx().game.length));
     on('act-takeback', () => this.takeback()); on('act-hint', () => this.hint()); on('act-draw', () => this.offerDraw()); on('act-resign', () => this.resign());
     on('act-review', () => this.startReview());
+    const rsp = document.getElementById('review-speed');
+    if (rsp) {
+      rsp.value = Store.data.settings.reviewSpeed === 'deep' ? 'deep' : 'fast';
+      rsp.addEventListener('change', () => { Store.data.settings.reviewSpeed = rsp.value === 'deep' ? 'deep' : 'fast'; Store.save(); });
+    }
     on('act-new', () => { if (this.view === 'analysis') { this.loadIntoAnalysis(new GameState()); } else this.showSetup(); });
     on('an-import', () => this.openIO('import'));
     on('an-hint', () => { $('chk-bestarrow').checked = true; this.lastEval = null; this.scheduleEval(); });
@@ -3997,7 +4053,17 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
   });
   await test('Review model: win% and accuracy curve', () => {
     assert(Math.abs(Review.winPct({ type: 'cp', value: 0 }) - 50) < 1e-9); assert(Review.winPct({ type: 'mate', value: 3 }) === 100); assert(Review.moveAccuracy(0) > 99.9 && Review.moveAccuracy(40) < 20);
-    const sac = { piece: 'q', color: 'w', to: 'h7', fenAfter: 'r1b2rk1/pp3ppQ/2n5/8/8/8/PPP2PPP/R1B1K2R b KQ - 0 1', captured: 'p' }; assert(Review.isSacrifice(sac), 'queen sac not detected'); return 'ok';
+    const sac = { piece: 'q', color: 'w', to: 'h7', fenAfter: 'r1b2rk1/pp3ppQ/2n5/8/8/8/PPP2PPP/R1B1K2R b KQ - 0 1', captured: 'p' }; assert(Review.isSacrifice(sac), 'queen sac not detected');
+    const fen = CFG.START_FEN;
+    const miss = { color: 'w', uci: 'a2a3', fenBefore: fen, fenAfter: fen, piece: 'p', san: 'a3', to: 'a3' };
+    const mateBefore = { score: { type: 'mate', value: 1 }, best: 'f3f7', second: null };
+    const dumped = { score: { type: 'cp', value: 20 }, best: null };
+    assert(Review.classify(miss, mateBefore, dumped, 24, null).cls === 'blunder', 'missed mate');
+    const hit = { color: 'w', uci: 'f3f7', fenBefore: fen, fenAfter: fen, piece: 'q', san: 'Qxf7', to: 'f7' };
+    assert(Review.classify(hit, mateBefore, { score: { type: 'mate', value: 1 }, terminal: 'mate', best: null }, 24, null).cls === 'best', 'top move');
+    const tiny = Review.classify(miss, { score: { type: 'cp', value: 80 }, best: 'e2e4', second: { type: 'cp', value: 40 } }, { score: { type: 'cp', value: 30 }, best: null }, 24, null);
+    assert(tiny.cls === 'excellent' || tiny.cls === 'good' || tiny.cls === 'inaccuracy', 'small loss class ' + tiny.cls);
+    return 'ok';
   });
   await test('Clock: countdown, increment and flag detection', async () => {
     let flagged = null; const ck = new ChessClock({ onFlag: c => { flagged = c; } }); ck.setup(1, 2); ck.ms = { w: 600, b: 600 };

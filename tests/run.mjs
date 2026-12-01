@@ -98,6 +98,29 @@ async function run(browser) {
   ok('puzzle chunks are not in the initial page', !/data\/puzzles\/r\d+\.json/.test(await page.content()));
   await ctx.close();
 
+  ({ ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } }));
+  const reviewed = await page.evaluate(async () => {
+    Store.data.settings.reviewSpeed = 'fast';
+    const g = new GameState();
+    if (!g.loadPgn('1. f3 e5 2. g4 Qh4#')) return { ok: false, why: 'pgn' };
+    App.loadIntoAnalysis(g, 'demo');
+    const res = await App.startReview();
+    if (!res) return { ok: false, why: 'no review' };
+    return { ok: res.moves.length === 4 && res.accuracy.w != null && res.accuracy.b != null, cls: res.moves.map(m => m.cls), w: res.accuracy.w, b: res.accuracy.b };
+  });
+  ok('analysis classifies a finished game', reviewed.ok, JSON.stringify(reviewed));
+  ok('analysis shows accuracy and the eval graph', await page.locator('#rv-graph').count() === 1 && await page.locator('.acc-row .v').count() === 2);
+  await page.locator('#rv-graph').click({ position: { x: 8, y: 20 } });
+  ok('eval graph jumps to a move', await page.evaluate(() => App.A.viewPly >= 0 && App.A.viewPly < App.A.game.length));
+  await page.evaluate(() => App.goToPly(App.A.game.length));
+  ok('retry this move is available', await page.locator('#rv-retry').isVisible());
+  const cached = await page.evaluate(async () => { const t0 = Date.now(); App.A.review = null; const res = await App.startReview(); return { ms: Date.now() - t0, ok: !!(res && res.moves) }; });
+  ok('analysis cache skips a second engine run', cached.ok && cached.ms < 1500, JSON.stringify(cached));
+  const fit = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && document.querySelector('.review-box').getBoundingClientRect().width <= document.documentElement.clientWidth);
+  ok('analysis layout fits the viewport', fit);
+  ok('no console errors during analysis', errors.filter(e => !/Failed to load resource/i.test(e)).length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+
   // ---- lichess puzzle chunks ----
   ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } }));
   await page.click('.sidenav [data-nav="puzzles"]');

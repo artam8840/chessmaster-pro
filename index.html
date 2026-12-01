@@ -276,7 +276,8 @@
           </div>
           <select class="inp hidden" id="an-openings"></select>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-primary" style="flex:1" id="act-review"><i data-icon="star"></i><span data-i18n="gameReview"></span></button>
+            <button class="btn btn-primary" style="flex:1" id="act-review"><i data-icon="star"></i><span data-i18n="analyzeGame"></span></button>
+            <select class="inp" id="review-speed" style="max-width:110px" aria-label="Analysis depth"><option value="fast" data-i18n="reviewFast"></option><option value="deep" data-i18n="reviewDeep"></option></select>
             <button class="btn btn-sec" style="flex:1" id="act-new"><i data-icon="plus"></i><span data-i18n="newGame"></span></button>
           </div>
         </div>
@@ -324,7 +325,7 @@
   <div class="go-hero"><div class="ico" id="go-ico">🏆</div><h3 id="go-title"></h3><p id="go-reason"></p></div>
   <div class="modal-body">
     <div class="go-elo mono hidden" id="go-elo"></div>
-    <button class="btn btn-primary btn-lg" id="go-review"><i data-icon="star"></i><span data-i18n="gameReview"></span></button>
+    <button class="btn btn-primary btn-lg" id="go-review"><i data-icon="star"></i><span data-i18n="analyzeGame"></span></button>
     <div class="grid g2"><button class="btn btn-sec" id="go-rematch" data-i18n="rematch"></button><button class="btn btn-sec" id="go-new" data-i18n="newGame"></button></div>
   </div></div></div>
 
