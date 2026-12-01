@@ -158,6 +158,8 @@ const I18N = {
     brandSub: 'Play · Learn · Improve', navHome: 'Home', navPlay: 'Play', navPuzzles: 'Puzzles', navAnalysis: 'Analysis', navSettings: 'Settings',
     soundOn: 'Sound on', soundOff: 'Muted', langName: 'فارسی',
     telegram: 'Telegram', telegramAria: 'Contact on Telegram',
+    ratingServerPending: 'Server ratings are not installed yet. This page is showing the ratings stored on this device. Rated online games will use them after the database update.',
+    provisional: 'Provisional', downloadAll: 'Download all PGN', replay: 'Replay', asWhite: 'As white', asBlack: 'As black',
     credit: 'Pieces: Chessnut (A. Luengas, Apache-2.0) &amp; cburnett (C. Burnett, GPLv2+). Openings &amp; puzzles: lichess.org (CC0). Engine: Stockfish (GPLv3).',
     welcome: 'Welcome back! Ready to climb the rating ladder?', totalGames: 'Games', winRate: 'Win rate', puzzlesSolved: 'Puzzles solved', bestStreak: 'Best streak',
     bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', puzzles: 'Puzzles', unlimited: 'Unlimited',
@@ -307,6 +309,8 @@ const I18N = {
     brandSub: 'بازی · یادگیری · پیشرفت', navHome: 'خانه', navPlay: 'بازی', navPuzzles: 'پازل', navAnalysis: 'آنالیز', navSettings: 'تنظیمات',
     soundOn: 'صدا روشن', soundOff: 'بی‌صدا', langName: 'English',
     telegram: 'تلگرام', telegramAria: 'ارتباط در تلگرام',
+    ratingServerPending: 'ریتینگ سرور هنوز نصب نشده. این صفحه ریتینگ ذخیره‌شده روی همین دستگاه را نشان می‌دهد. بعد از به‌روزرسانی پایگاه، بازی آنلاین ریتینگ‌دار از آن استفاده می‌کند.',
+    provisional: 'موقت', downloadAll: 'دانلود همهٔ PGN', replay: 'بازپخش', asWhite: 'با سفید', asBlack: 'با سیاه',
     credit: 'مهره‌ها: Chessnut (Apache-2.0) و cburnett (GPLv2+). گشایش‌ها و پازل‌ها: lichess.org (CC0). موتور: Stockfish (GPLv3).',
     welcome: 'خوش برگشتی! آماده‌ای ریتینگت رو بالا ببری؟', totalGames: 'بازی‌ها', winRate: 'درصد برد', puzzlesSolved: 'پازل حل‌شده', bestStreak: 'بهترین روند',
     bullet: 'بولت', blitz: 'بلیتز', rapid: 'رپید', puzzles: 'پازل', unlimited: 'نامحدود',
@@ -523,10 +527,11 @@ const makeMemoryStorage = () => { const m = new Map(); return { persistent: fals
 const Store = {
   data: null,
   defaults() {
-    const r = () => ({ elo: 800, peak: 800, games: 0, wins: 0, delta: 0, history: [800] });
+    // Glicko-2 starts at 1500 (RD 350). Puzzles keep their own 1200 start.
+    const r = start => ({ elo: start, peak: start, games: 0, wins: 0, delta: 0, rd: 350, vol: 0.06, history: [start], scale: 2 });
     return {
       name: '', avatar: 0,
-      ratings: { bullet: r(), blitz: r(), rapid: r(), puzzles: Object.assign(r(), { elo: 1200, peak: 1200, history: [1200] }) },
+      ratings: { bullet: r(1500), blitz: r(1500), rapid: r(1500), puzzles: r(1200) },
       puzzle: { solved: [], bits: '', streak: 0, bestStreak: 0, attempts: 0 },
       recent: [],
       settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa', reviewSpeed: 'fast' },
@@ -537,6 +542,38 @@ const Store = {
   normalize(d) {
     const def = this.defaults();
     if (!d || typeof d !== 'object' || Array.isArray(d)) return def;
+    // The old local Elo started at 800. That seed is not a measured rating, so an
+    // unplayed bullet/blitz/rapid row becomes the Glicko-2 start (1500, RD 350).
+    // A row that was actually played is shifted by +700 once: games, wins and the
+    // shape of the history stay, and the number now sits on the same origin as
+    // Glicko-2. `scale: 2` stops a second pass from adding 700 again. Puzzles
+    // already started at 1200 and are not shifted.
+    if (d.ratings && typeof d.ratings === 'object') {
+      for (const k of ['bullet', 'blitz', 'rapid']) {
+        const r = d.ratings[k];
+        if (!r || typeof r !== 'object' || r.scale === 2) continue;
+        const games = r.games | 0, wins = r.wins | 0, elo = Number(r.elo);
+        const peak = r.peak == null ? elo : Number(r.peak);
+        const hist = Array.isArray(r.history) ? r.history : [];
+        const seed = games === 0 && wins === 0 && elo === 800 && peak === 800 && (hist.length === 0 || (hist.length === 1 && Number(hist[0]) === 800));
+        if (seed) { r.elo = 1500; r.peak = 1500; r.history = [1500]; r.rd = 350; r.vol = 0.06; }
+        else {
+          const shift = n => Math.round(Number(n) + 700);
+          if (Number.isFinite(elo)) r.elo = shift(elo);
+          if (Number.isFinite(peak)) r.peak = shift(peak);
+          if (hist.length) r.history = hist.map(shift);
+          if (r.rd == null) r.rd = Math.max(50, Math.round(350 / Math.sqrt(1 + Math.max(0, games) / 5)));
+          if (r.vol == null) r.vol = 0.06;
+        }
+        r.scale = 2;
+      }
+      const p = d.ratings.puzzles;
+      if (p && typeof p === 'object' && p.scale !== 2) {
+        if (p.rd == null) p.rd = 350;
+        if (p.vol == null) p.vol = 0.06;
+        p.scale = 2;
+      }
+    }
     const merge = (a, b) => { for (const k in b) { if (a[k] === undefined || a[k] === null || typeof a[k] !== typeof b[k] || Array.isArray(a[k]) !== Array.isArray(b[k])) a[k] = b[k]; else if (typeof b[k] === 'object' && !Array.isArray(b[k])) merge(a[k], b[k]); } return a; };
     const out = merge(d, def);
     out.name = String(out.name || '').slice(0, 24); out.avatar = Math.abs(parseInt(out.avatar, 10) || 0);
@@ -570,8 +607,9 @@ function eloUpdate(cat, oppElo, score) {
   return { old, now: r.elo, delta: r.delta };
 }
 function leagueOf(peak) {
-  const L = [[2200, '👑', 'Legend', 'افسانه', '#f7c631'], [1850, '💎', 'Master', 'استاد', '#a68cf2'], [1500, '🔷', 'Crystal', 'کریستال', '#5d9be0'],
-    [1200, '🥇', 'Gold', 'طلایی', '#f0b429'], [950, '🥈', 'Silver', 'نقره‌ای', '#cbd5e1'], [700, '🥉', 'Bronze', 'برنز', '#d08a3a'], [0, '🪵', 'Wood', 'چوبی', '#a8a29e']];
+  // Cutoffs moved up by 700 with the rating origin, so a new 1500 player is still Bronze.
+  const L = [[2900, '👑', 'Legend', 'افسانه', '#f7c631'], [2550, '💎', 'Master', 'استاد', '#a68cf2'], [2200, '🔷', 'Crystal', 'کریستال', '#5d9be0'],
+    [1900, '🥇', 'Gold', 'طلایی', '#f0b429'], [1650, '🥈', 'Silver', 'نقره‌ای', '#cbd5e1'], [1400, '🥉', 'Bronze', 'برنز', '#d08a3a'], [0, '🪵', 'Wood', 'چوبی', '#a8a29e']];
   const x = L.find(l => peak >= l[0]); return { label: `${x[1]} ${LANG === 'fa' ? x[3] : x[2]}`, col: x[4] };
 }
 
@@ -1623,6 +1661,70 @@ function installBackendRouter() {
   return router;
 }
 installBackendRouter();
+
+/* ---- 03e_glicko.js ---- */
+/* Glicko-2 (Mark Glickman). Ratings start at 1500 with RD 350.
+   A player is provisional while RD is 110 or higher, and the UI shows "?" instead of a number.
+   http://www.glicko.net/glicko/glicko2.pdf */
+const Glicko2 = {
+  TAU: 0.5,
+  SCALE: 173.7178,
+  update(player, results) {
+    const mu = (player.rating - 1500) / this.SCALE;
+    const phi = player.rd / this.SCALE;
+    const sigma = player.vol == null ? 0.06 : player.vol;
+    if (!results || !results.length) {
+      const phiStar = Math.sqrt(phi * phi + sigma * sigma);
+      const rd = Math.min(350, phiStar * this.SCALE);
+      return { rating: player.rating, rd, vol: sigma };
+    }
+    const g = ph => 1 / Math.sqrt(1 + 3 * ph * ph / (Math.PI * Math.PI));
+    const E = (m, mj, phj) => 1 / (1 + Math.exp(-g(phj) * (m - mj)));
+    let invV = 0, dSum = 0;
+    for (const r of results) {
+      const mj = (r.rating - 1500) / this.SCALE;
+      const phj = r.rd / this.SCALE;
+      const gg = g(phj);
+      const ee = E(mu, mj, phj);
+      invV += gg * gg * ee * (1 - ee);
+      dSum += gg * (r.score - ee);
+    }
+    const v = 1 / invV;
+    const delta = v * dSum;
+    const a = Math.log(sigma * sigma);
+    const tau2 = this.TAU * this.TAU;
+    const f = x => {
+      const ex = Math.exp(x);
+      const num = ex * (delta * delta - phi * phi - v - ex);
+      const den = 2 * Math.pow(phi * phi + v + ex, 2);
+      return num / den - (x - a) / tau2;
+    };
+    let A = a;
+    let B;
+    if (delta * delta > phi * phi + v) B = Math.log(delta * delta - phi * phi - v);
+    else {
+      let k = 1;
+      while (f(a - k * this.TAU) < 0) k += 1;
+      B = a - k * this.TAU;
+    }
+    let fA = f(A), fB = f(B);
+    for (let i = 0; i < 80 && Math.abs(B - A) > 1e-6; i++) {
+      const C = A + (A - B) * fA / (fB - fA);
+      const fC = f(C);
+      if (fC * fB <= 0) { A = B; fA = fB; }
+      else fA = fA / 2;
+      B = C; fB = fC;
+    }
+    const vol = Math.exp(A / 2);
+    const phiStar = Math.sqrt(phi * phi + vol * vol);
+    const phiP = 1 / Math.sqrt(1 / (phiStar * phiStar) + 1 / v);
+    const muP = mu + phiP * phiP * dSum;
+    return { rating: this.SCALE * muP + 1500, rd: this.SCALE * phiP, vol };
+  },
+  provisional(row) { return !row || row.rd == null || row.rd >= 110; },
+  show(row) { return this.provisional(row) ? '?' : String(Math.round(row.rating)); }
+};
+if (typeof globalThis !== 'undefined') globalThis.Glicko2 = Glicko2;
 
 /* ---- 04_rules.js ---- */
 /* ============================ 5. RULES / GAME STATE (chess.js 0.10.3 wrapper) ============================ */
@@ -3795,11 +3897,85 @@ Object.assign(App, {
     const rows = ['bullet', 'blitz', 'rapid'].map(k => { const r = R[k]; return `<tr><td style="font-weight:700">${esc(t(k))}</td><td class="mono">${r.elo}</td><td class="mono">${r.peak}</td><td class="mono">${r.games}</td><td class="mono">${r.games ? Math.round(r.wins / r.games * 100) : 0}%</td></tr>`; }).join('')
       + `<tr><td style="font-weight:700">${esc(t('puzzles'))}</td><td class="mono">${R.puzzles.elo}</td><td class="mono">${R.puzzles.peak}</td><td class="mono">${Puzzles.label()}</td><td class="mono">${esc(t('streak'))} ${d.puzzle.streak}</td></tr>`;
     $('pf-stats').innerHTML = `<thead><tr><th></th><th>${esc(t('rating'))}</th><th>${esc(t('peak'))}</th><th>${esc(t('totalGames'))}</th><th>${esc(t('winRate'))}</th></tr></thead><tbody>${rows}</tbody>`;
+    this.paintProfileChart(this._pfCat || 'rapid');
+    this.paintProfileGames();
     $('pf-dname').value = d.name || ''; $('pf-dname').placeholder = this.myName();
     this.renderAvatarGrid($('pf-av-grid'), d.avatar % AVATARS.length);
     $('pf-guest').classList.toggle('hidden', !!u); $('pf-pw-form').classList.toggle('hidden', !u); $('pf-acct-actions').classList.toggle('hidden', !u);
     $('pf-pw-user').value = u ? u.username : ''; $('pf-pw-err').textContent = '';
     this.renderAccountUI();
+    this.loadCloudRatings();
+  },
+  paintProfileChart(cat) {
+    this._pfCat = cat;
+    document.querySelectorAll('#pf-chart-tabs button').forEach(b => b.classList.toggle('active', b.dataset.pfCat === cat));
+    const hist = (Store.data.ratings[cat] && Store.data.ratings[cat].history) || [cat === 'puzzles' ? 1200 : 1500];
+    const data = hist.length === 1 ? [hist[0], hist[0]] : hist;
+    const mn = Math.min(...data) - 20, mx = Math.max(...data) + 20, span = Math.max(40, mx - mn);
+    const pts = data.map((v, i) => `${(40 + i / (data.length - 1) * 370).toFixed(1)},${(135 - (v - mn) / span * 115).toFixed(1)}`).join(' ');
+    const svg = document.getElementById('pf-chart'); if (!svg) return;
+    svg.innerHTML = `<line x1="40" y1="20" x2="410" y2="20" stroke="#3a3734" stroke-dasharray="3 3"/><line x1="40" y1="78" x2="410" y2="78" stroke="#3a3734" stroke-dasharray="3 3"/><line x1="40" y1="135" x2="410" y2="135" stroke="#3a3734"/>
+      <text x="4" y="24" fill="#8b8987" font-size="10">${Math.round(mx)}</text><text x="4" y="139" fill="#8b8987" font-size="10">${Math.round(mn)}</text>
+      <polyline points="${pts}" fill="none" stroke="#81b64c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  },
+  gameRecordPgn(rec) {
+    if (rec && rec.pgn) return rec.pgn;
+    if (!rec || !Array.isArray(rec.moves) || !rec.moves.length) return '';
+    const g = new GameState();
+    for (const u of rec.moves) { const mv = Rules.parseUci(u); if (mv) g.move(mv); }
+    const whiteWon = rec.res === 'W' ? rec.side !== 'b' : rec.res === 'L' ? rec.side === 'b' : null;
+    const result = whiteWon == null ? '1/2-1/2' : whiteWon ? '1-0' : '0-1';
+    return g.pgn({ White: rec.side === 'b' ? (rec.opp || 'White') : 'Player', Black: rec.side === 'b' ? 'Player' : (rec.opp || 'Black') }, result);
+  },
+  paintProfileGames() {
+    const rows = Store.data.recent || [];
+    const table = document.getElementById('pf-games'); if (!table) return;
+    const can = typeof this.startReview === 'function';
+    let whiteW = 0, whiteN = 0, blackW = 0, blackN = 0;
+    rows.forEach(g => { if (g.side === 'b') { blackN++; if (g.res === 'W') blackW++; } else { whiteN++; if (g.res === 'W') whiteW++; } });
+    const color = document.getElementById('pf-color-stats');
+    if (color) color.textContent = `${t('asWhite')}: ${whiteN ? Math.round(whiteW / whiteN * 100) : 0}% (${whiteW}/${whiteN}) · ${t('asBlack')}: ${blackN ? Math.round(blackW / blackN * 100) : 0}% (${blackW}/${blackN})`;
+    table.innerHTML = rows.length ? `<tbody>${rows.map((g, i) => `<tr>
+      <td style="font-weight:700">${esc(g.opp || '')}</td>
+      <td><span class="res ${g.res || ''}">${esc(g.res === 'W' ? t('win') : g.res === 'L' ? t('loss') : t('draw'))}</span></td>
+      <td class="mono">${g.delta == null ? '—' : (g.delta >= 0 ? '+' : '') + g.delta}</td>
+      <td class="mono hide-m">${esc(g.tc || '')}</td>
+      <td class="mono hide-m">${esc(g.date || '')}</td>
+      <td><button type="button" class="btn btn-sec btn-sm" data-replay="${i}">${esc(t('replay'))}</button>
+      ${can ? `<button type="button" class="btn btn-sec btn-sm" data-analyze="${i}">${esc(t('review'))}</button>` : ''}
+      <button type="button" class="btn btn-sec btn-sm" data-pgn="${i}">PGN</button></td></tr>`).join('')}</tbody>` : `<tbody><tr><td style="text-align:center;color:var(--dim);padding:16px">${esc(t('noGames'))}</td></tr></tbody>`;
+  },
+  openGameRecord(rec, analyze) {
+    const g = new GameState();
+    let ok = false;
+    if (rec.pgn && g.loadPgn(rec.pgn)) ok = true;
+    if (!g.length && Array.isArray(rec.moves)) { for (const u of rec.moves) { const mv = Rules.parseUci(u); if (mv) g.move(mv); } ok = g.length > 0; }
+    if (!ok) { toast(t('invalidPgn')); return; }
+    this.loadIntoAnalysis(g, rec.opp || '');
+    this.A.viewPly = 0; this.refresh(false);
+    if (analyze) this.startReview();
+  },
+  async loadCloudRatings() {
+    const note = document.getElementById('pf-rating-note'); if (!note) return;
+    const cloud = Backend.kind === 'supabase' && Backend.api && Backend.currentUser();
+    if (!cloud) { note.classList.add('hidden'); return; }
+    try {
+      const rows = await Backend.api.rest('GET', 'player_ratings?select=category,rating,rd,games,wins,losses,draws,peak&user_id=eq.' + Backend.currentUser().id);
+      note.classList.add('hidden');
+      if (!Array.isArray(rows)) return;
+      const by = {}; rows.forEach(r => { by[r.category] = r; });
+      document.querySelectorAll('#pf-stats tbody tr').forEach(tr => {
+        const name = tr.cells[0] && tr.cells[0].textContent;
+        const cat = ['bullet', 'blitz', 'rapid', 'puzzles'].find(k => t(k) === name);
+        const row = cat && by[cat];
+        if (!row || !tr.cells[1]) return;
+        tr.cells[1].textContent = Glicko2.show(row);
+        if (tr.cells[2]) tr.cells[2].textContent = Glicko2.provisional(row) ? '?' : String(Math.round(row.peak));
+      });
+    } catch (_) {
+      note.textContent = t('ratingServerPending');
+      note.classList.remove('hidden');
+    }
   },
   async doChangePassword() {
     const u = Backend.currentUser(); if (!u || this.authBusy) return;
@@ -3863,6 +4039,24 @@ Object.assign(App, {
     on('pf-dname-save', () => { const v = $('pf-dname').value.trim(); if (!v) { $('pf-dname').focus(); return; } this.setDisplayName(v); this.renderProfile(); toast(t('saved')); });
     $('pf-pw-form').addEventListener('submit', e => { e.preventDefault(); this.doChangePassword(); });
     on('pf-export', () => this.downloadExport());
+    document.getElementById('pf-chart-tabs').addEventListener('click', e => { const b = e.target.closest('[data-pf-cat]'); if (b) this.paintProfileChart(b.dataset.pfCat); });
+    document.getElementById('pf-games').addEventListener('click', e => {
+      const replay = e.target.closest('[data-replay]'); const analyze = e.target.closest('[data-analyze]'); const pgn = e.target.closest('[data-pgn]');
+      const idx = replay ? +replay.dataset.replay : analyze ? +analyze.dataset.analyze : pgn ? +pgn.dataset.pgn : -1;
+      if (idx < 0) return;
+      const rec = Store.data.recent[idx]; if (!rec) return;
+      if (pgn) {
+        const text = this.gameRecordPgn(rec); if (!text) { toast(t('invalidPgn')); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' })); a.download = 'chessmaster-game.pgn'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        return;
+      }
+      this.openGameRecord(rec, !!analyze);
+    });
+    document.getElementById('pf-download-all').addEventListener('click', () => {
+      const text = (Store.data.recent || []).map(r => this.gameRecordPgn(r)).filter(Boolean).join('\n\n');
+      if (!text) { toast(t('noGames')); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' })); a.download = 'chessmaster-games.pgn'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    });
     on('pf-copy-export', async () => this.copyText(await this.exportJson()));
     on('pf-import', () => this.guardSwitch(() => this.openAuth('import')));
     on('pf-signup', () => this.guardSwitch(() => this.openAuth('signup')));
@@ -3988,7 +4182,7 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     const da = A.loadData(a.id); da.ratings.blitz.elo = 1555; da.settings.theme = 'blue'; da.settings.lang = 'en'; da.settings.sound = false; da.recent.unshift({ opp: 'X', res: 'W', tc: '3+2', delta: 9, date: 'today', pgn: '1. e4 *' }); da.puzzle.streak = 7; A.saveData(a.id, da);
     const db = A.loadData(b.id), dg = A.loadData(null), da2 = A.loadData(a.id);
     assert(da2.ratings.blitz.elo === 1555 && da2.settings.theme === 'blue' && da2.recent.length === 1 && da2.puzzle.streak === 7, 'A data not persisted');
-    for (const [nm, d] of [['B', db], ['guest', dg]]) assert(d.ratings.blitz.elo === 800 && d.settings.theme === 'green' && d.settings.sound === true && d.recent.length === 0 && d.puzzle.streak === 0, nm + ' was affected by A');
+    for (const [nm, d] of [['B', db], ['guest', dg]]) assert(d.ratings.blitz.elo === 1500 && d.settings.theme === 'green' && d.settings.sound === true && d.recent.length === 0 && d.puzzle.streak === 0, nm + ' was affected by A');
     assert(A.dataKey(a.id) !== A.dataKey(b.id) && A.dataKey(a.id) !== A.dataKey(null), 'namespaces collide');
     return 'A changed · B + guest untouched';
   });
@@ -3997,7 +4191,7 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     const A = makeAccounts(st, { iter: 500 }); A.boot();
     assert(A.loadData(null).ratings.rapid.elo === 1333 && A.guestHasProgress(), 'legacy profile not migrated to guest');
     const u = (await A.signup({ username: 'gina', password: 'passw0rd', confirm: 'passw0rd', adoptGuest: true })).user;
-    assert(A.loadData(u.id).ratings.rapid.elo === 1333 && A.loadData(null).ratings.rapid.elo === 800, 'adoption failed'); return 'legacy → guest → first account';
+    assert(A.loadData(u.id).ratings.rapid.elo === 1333 && A.loadData(null).ratings.rapid.elo === 1500, 'adoption failed'); return 'legacy → guest → first account';
   });
   await test('Accounts: change password, log out, delete account', async () => {
     const st = memStore(), A = makeAccounts(st, { iter: 500 }); A.boot();
@@ -4050,6 +4244,35 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     assert((await B.getUserData(li.user.id)).settings.theme === 'ice', 'data not persisted'); assert((await B.listAccounts()).length === 1, 'listAccounts');
     let threw = false; try { assertBackend({ init() { } }); } catch (_) { threw = true; } assert(threw, 'incomplete backend accepted');
     return BACKEND_METHODS.length + ' methods · games idempotent · isolated';
+  });
+  await test('Glicko-2 matches Glickman\'s worked example', () => {
+    const r = Glicko2.update({ rating: 1500, rd: 200, vol: 0.06 }, [
+      { rating: 1400, rd: 30, score: 1 },
+      { rating: 1550, rd: 100, score: 0 },
+      { rating: 1700, rd: 300, score: 0 }
+    ]);
+    assert(Math.abs(r.rating - 1464.06) < 0.02, 'rating ' + r.rating);
+    assert(Math.abs(r.rd - 151.52) < 0.02, 'rd ' + r.rd);
+    assert(Math.abs(r.vol - 0.05999) < 0.0001, 'vol ' + r.vol);
+    assert(Glicko2.provisional({ rd: 350 }) && !Glicko2.provisional({ rd: 80 }) && Glicko2.show({ rating: 1500, rd: 350 }) === '?', 'provisional');
+    return r.rating.toFixed(2) + ' / RD ' + r.rd.toFixed(2);
+  });
+  await test('Ratings: unplayed 800 seed becomes 1500; played ratings move once and keep their games', () => {
+    const fresh = Store.normalize(null);
+    assert(fresh.ratings.rapid.elo === 1500 && fresh.ratings.rapid.rd === 350 && fresh.ratings.puzzles.elo === 1200, 'fresh start ' + fresh.ratings.rapid.elo);
+    const old = { ratings: {
+      blitz: { elo: 800, peak: 800, games: 0, wins: 0, delta: 0, history: [800] },
+      rapid: { elo: 1333, peak: 1400, games: 5, wins: 3, delta: 8, history: [800, 900, 1333] },
+      puzzles: { elo: 1288, peak: 1300, games: 4, wins: 3, history: [1200, 1288] }
+    } };
+    const m = Store.normalize(JSON.parse(JSON.stringify(old)));
+    assert(m.ratings.blitz.elo === 1500 && m.ratings.blitz.games === 0 && m.ratings.blitz.history[0] === 1500 && m.ratings.blitz.rd === 350, 'seed not migrated');
+    assert(m.ratings.rapid.elo === 2033 && m.ratings.rapid.peak === 2100 && m.ratings.rapid.games === 5 && m.ratings.rapid.wins === 3 && m.ratings.rapid.history.join(',') === '1500,1600,2033', 'played rating ' + m.ratings.rapid.elo + ' ' + m.ratings.rapid.history);
+    assert(m.ratings.puzzles.elo === 1288 && m.ratings.puzzles.games === 4, 'puzzle rating was shifted');
+    const again = Store.normalize(JSON.parse(JSON.stringify(m)));
+    assert(again.ratings.rapid.elo === 2033 && again.ratings.blitz.elo === 1500, 'migration ran twice');
+    assert(leagueOf(1500).label.indexOf('Bronze') >= 0 || leagueOf(1500).label.indexOf('برنز') >= 0, 'new player league ' + leagueOf(1500).label);
+    return '1500 start · 1333 → 2033 once · puzzles kept';
   });
   await test('Review model: win% and accuracy curve', () => {
     assert(Math.abs(Review.winPct({ type: 'cp', value: 0 }) - 50) < 1e-9); assert(Review.winPct({ type: 'mate', value: 3 }) === 100); assert(Review.moveAccuracy(0) > 99.9 && Review.moveAccuracy(40) < 20);

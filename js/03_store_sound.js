@@ -70,10 +70,11 @@ const makeMemoryStorage = () => { const m = new Map(); return { persistent: fals
 const Store = {
   data: null,
   defaults() {
-    const r = () => ({ elo: 800, peak: 800, games: 0, wins: 0, delta: 0, history: [800] });
+    // Glicko-2 starts at 1500 (RD 350). Puzzles keep their own 1200 start.
+    const r = start => ({ elo: start, peak: start, games: 0, wins: 0, delta: 0, rd: 350, vol: 0.06, history: [start], scale: 2 });
     return {
       name: '', avatar: 0,
-      ratings: { bullet: r(), blitz: r(), rapid: r(), puzzles: Object.assign(r(), { elo: 1200, peak: 1200, history: [1200] }) },
+      ratings: { bullet: r(1500), blitz: r(1500), rapid: r(1500), puzzles: r(1200) },
       puzzle: { solved: [], bits: '', streak: 0, bestStreak: 0, attempts: 0 },
       recent: [],
       settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa', reviewSpeed: 'fast' },
@@ -84,6 +85,38 @@ const Store = {
   normalize(d) {
     const def = this.defaults();
     if (!d || typeof d !== 'object' || Array.isArray(d)) return def;
+    // The old local Elo started at 800. That seed is not a measured rating, so an
+    // unplayed bullet/blitz/rapid row becomes the Glicko-2 start (1500, RD 350).
+    // A row that was actually played is shifted by +700 once: games, wins and the
+    // shape of the history stay, and the number now sits on the same origin as
+    // Glicko-2. `scale: 2` stops a second pass from adding 700 again. Puzzles
+    // already started at 1200 and are not shifted.
+    if (d.ratings && typeof d.ratings === 'object') {
+      for (const k of ['bullet', 'blitz', 'rapid']) {
+        const r = d.ratings[k];
+        if (!r || typeof r !== 'object' || r.scale === 2) continue;
+        const games = r.games | 0, wins = r.wins | 0, elo = Number(r.elo);
+        const peak = r.peak == null ? elo : Number(r.peak);
+        const hist = Array.isArray(r.history) ? r.history : [];
+        const seed = games === 0 && wins === 0 && elo === 800 && peak === 800 && (hist.length === 0 || (hist.length === 1 && Number(hist[0]) === 800));
+        if (seed) { r.elo = 1500; r.peak = 1500; r.history = [1500]; r.rd = 350; r.vol = 0.06; }
+        else {
+          const shift = n => Math.round(Number(n) + 700);
+          if (Number.isFinite(elo)) r.elo = shift(elo);
+          if (Number.isFinite(peak)) r.peak = shift(peak);
+          if (hist.length) r.history = hist.map(shift);
+          if (r.rd == null) r.rd = Math.max(50, Math.round(350 / Math.sqrt(1 + Math.max(0, games) / 5)));
+          if (r.vol == null) r.vol = 0.06;
+        }
+        r.scale = 2;
+      }
+      const p = d.ratings.puzzles;
+      if (p && typeof p === 'object' && p.scale !== 2) {
+        if (p.rd == null) p.rd = 350;
+        if (p.vol == null) p.vol = 0.06;
+        p.scale = 2;
+      }
+    }
     const merge = (a, b) => { for (const k in b) { if (a[k] === undefined || a[k] === null || typeof a[k] !== typeof b[k] || Array.isArray(a[k]) !== Array.isArray(b[k])) a[k] = b[k]; else if (typeof b[k] === 'object' && !Array.isArray(b[k])) merge(a[k], b[k]); } return a; };
     const out = merge(d, def);
     out.name = String(out.name || '').slice(0, 24); out.avatar = Math.abs(parseInt(out.avatar, 10) || 0);
@@ -117,8 +150,9 @@ function eloUpdate(cat, oppElo, score) {
   return { old, now: r.elo, delta: r.delta };
 }
 function leagueOf(peak) {
-  const L = [[2200, '👑', 'Legend', 'افسانه', '#f7c631'], [1850, '💎', 'Master', 'استاد', '#a68cf2'], [1500, '🔷', 'Crystal', 'کریستال', '#5d9be0'],
-    [1200, '🥇', 'Gold', 'طلایی', '#f0b429'], [950, '🥈', 'Silver', 'نقره‌ای', '#cbd5e1'], [700, '🥉', 'Bronze', 'برنز', '#d08a3a'], [0, '🪵', 'Wood', 'چوبی', '#a8a29e']];
+  // Cutoffs moved up by 700 with the rating origin, so a new 1500 player is still Bronze.
+  const L = [[2900, '👑', 'Legend', 'افسانه', '#f7c631'], [2550, '💎', 'Master', 'استاد', '#a68cf2'], [2200, '🔷', 'Crystal', 'کریستال', '#5d9be0'],
+    [1900, '🥇', 'Gold', 'طلایی', '#f0b429'], [1650, '🥈', 'Silver', 'نقره‌ای', '#cbd5e1'], [1400, '🥉', 'Bronze', 'برنز', '#d08a3a'], [0, '🪵', 'Wood', 'چوبی', '#a8a29e']];
   const x = L.find(l => peak >= l[0]); return { label: `${x[1]} ${LANG === 'fa' ? x[3] : x[2]}`, col: x[4] };
 }
 

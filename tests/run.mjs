@@ -1,7 +1,7 @@
 /* Playwright audit: Chromium desktop + WebKit iPhone, local accounts, Stockfish,
    and online play against the in-process mock cloud. */
 import { spawn } from 'child_process';
-import { mkdirSync } from 'fs';
+import { mkdirSync, readFileSync } from 'fs';
 import { chromium, webkit, devices } from 'playwright';
 
 const browserName = process.env.BROWSER || 'chromium';
@@ -49,6 +49,10 @@ async function boot(browser, opts = {}) {
 }
 
 async function run(browser) {
+  if (browserName === 'chromium') {
+    const sql = readFileSync(new URL('../supabase/migrations/2026-12-01-glicko2.sql', import.meta.url), 'utf8');
+    ok('anon cannot write server ratings', /enable row level security/i.test(sql) && /player_ratings_read/.test(sql) && !/player_ratings for insert/i.test(sql) && /revoke all on function public\.cm_glicko_update/i.test(sql));
+  }
   // ---- unconfigured cloud falls back, banner visible, self-test, stage 1-3 smoke ----
   let { ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } });
   ok('boots ready', await page.evaluate(() => window.ChessMasterReady === true));
@@ -119,6 +123,33 @@ async function run(browser) {
   const fit = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && document.querySelector('.review-box').getBoundingClientRect().width <= document.documentElement.clientWidth);
   ok('analysis layout fits the viewport', fit);
   ok('no console errors during analysis', errors.filter(e => !/Failed to load resource/i.test(e)).length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+
+  ({ ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } }));
+  ok('guest time controls start at 1500', await page.evaluate(() => ['bullet', 'blitz', 'rapid'].every(k => Store.data.ratings[k].elo === 1500 && Store.data.ratings[k].rd === 350)));
+  await page.evaluate(() => {
+    Store.data.ratings.rapid.history = [1500, 1520, 1560, 1540, 1600];
+    Store.data.recent.unshift({ id: 'rg1', opp: 'Nima', res: 'W', side: 'w', tc: '10+0', cat: 'rapid', delta: 12, date: '2026-12-01', moves: ['e2e4', 'e7e5', 'g1f3'], pgn: '' });
+    App.show('profile');
+  });
+  await page.waitForSelector('#pf-chart polyline');
+  const stats = await page.locator('#pf-stats').innerText();
+  ok('guest profile shows 1500, not the old 800 seed', /1500/.test(stats) && !/(^|\s)800(\s|$)/.test(stats), stats.replace(/\s+/g, ' ').slice(0, 180));
+  ok('profile chart is drawn', await page.locator('#pf-chart polyline').count() === 1);
+  ok('profile lists the recent game', /Nima/.test(await page.locator('#pf-games').innerText()) && /\+12/.test(await page.locator('#pf-games').innerText()));
+  ok('profile review button is on the game', await page.locator('[data-analyze="0"]').count() === 1);
+  await page.click('[data-replay="0"]');
+  await page.waitForFunction(() => App.view === 'analysis' && App.A.game.length === 3);
+  ok('replay opens the moves', true);
+  await page.evaluate(() => App.show('profile'));
+  await page.click('[data-analyze="0"]');
+  await page.waitForFunction(() => App.view === 'analysis' && App.A.review && App.A.review.moves && App.A.review.moves.length === 3, null, { timeout: 20000 });
+  ok('profile review opens analysis', true);
+  const dl = await page.evaluate(() => App.gameRecordPgn(Store.data.recent[0]));
+  ok('pgn download text contains the moves', /e4/.test(dl) && /Nf3/.test(dl), dl.slice(0, 80));
+  const profileFit = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+  ok('profile fits the viewport', profileFit);
+  ok('no console errors on the profile', errors.filter(e => !/Failed to load resource/i.test(e)).length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 
   // ---- lichess puzzle chunks ----
