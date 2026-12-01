@@ -95,15 +95,12 @@ const Online = {
     on('online-draw-no', () => Online.respondDraw(false));
     on('home-online', () => { Store.data.setup.mode = 'online'; Store.save(); App.renderSetup(); App.showSetup(); });
     window.addEventListener('chessmaster:ready', () => Online.onReady());
+    const retry = document.getElementById('cloud-retry');
+    if (retry) retry.addEventListener('click', () => { if (typeof window.__cmCloudRetry === 'function') window.__cmCloudRetry(); });
     Online.paint();
   },
   paint() {
-    const b = document.getElementById('cloud-banner');
-    const kind = window.__cmCloudBanner;
-    if (b) {
-      b.classList.toggle('hidden', !kind);
-      if (kind) b.textContent = t(kind === 'unconfigured' ? 'cloudOff' : 'cloudDown');
-    }
+    if (typeof window.__cmPaintCloudBanner === 'function') window.__cmPaintCloudBanner();
     const c = document.getElementById('online-cancel'); if (c) c.textContent = t('cancel');
     const y = document.getElementById('online-draw-yes'); if (y) y.textContent = t('accept');
     const n = document.getElementById('online-draw-no'); if (n) n.textContent = t('decline');
@@ -122,16 +119,20 @@ const Online = {
     throw new Error('no api');
   },
   requireLogin() {
-    if (!Online.cloudOn()) { toast(t(window.__cmCloudBanner === 'unreachable' ? 'cloudDown' : 'cloudOff')); return false; }
+    const d = window.__cmCloudDiag || {};
+    const code = d.code || (window.__cmCloudBanner === 'unconfigured' ? 'not-configured' : 'not-cloud');
+    if (!Online.cloudOn()) {
+      const key = window.__cmCloudBanner === 'timeout' ? 'cloudTimeout' : window.__cmCloudBanner === 'network' ? 'cloudNetwork' : window.__cmCloudBanner === 'http' ? 'cloudHttp' : window.__cmCloudBanner === 'unconfigured' ? 'cloudOff' : 'cloudDown';
+      toast(t(key, { status: d.status || '?' }) + ' [' + code + ']');
+      return false;
+    }
     if (!Backend.currentUser()) { toast(t('onlineNeedLogin')); App.openAuth('login'); return false; }
     Online._api = Online.findApi();
-    if (!Online._api) { toast(t('cloudDown')); return false; }
+    if (!Online._api) { toast(t('cloudDown') + ' [no-api]'); return false; }
     return true;
   },
   findApi() {
-    // The router closes over the cloud backend. We attach api onto Backend when cloud is active
-    // by asking a no-op through a known method: stash during init via a hook below.
-    return window.__cmCloudApi || null;
+    return (typeof Backend !== 'undefined' && Backend.api) || window.__cmCloudApi || null;
   },
   tcParam() {
     const tc = (Store.data.setup.tc || '600,0').split(',').map(Number);

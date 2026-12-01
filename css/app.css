@@ -395,7 +395,9 @@ html[dir=rtl] .ltr-inp::placeholder{text-align:right}
 }
 
 /* Cloud banner + online play */
-.cloud-banner{background:#3a3328;color:#f3e6c8;padding:8px 14px;font-size:.86rem;font-weight:700;text-align:center;border-bottom:1px solid var(--border)}
+.cloud-banner{background:#3a3328;color:#f3e6c8;padding:8px 14px;font-size:.86rem;font-weight:700;text-align:center;border-bottom:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:6px}
+.cloud-banner.hidden{display:none}
+.cloud-diag{font-weight:600;font-size:.75rem;color:#d6c4a4;direction:ltr}
 .online-help{color:var(--muted);font-size:.84rem;margin:0}
 .friend-link{font-size:.75rem;word-break:break-all;background:var(--inset);padding:8px;border-radius:6px}
 .online-wait{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}

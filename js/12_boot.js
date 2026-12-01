@@ -33,8 +33,10 @@
     let user = null, data = null;
     try {
       user = await withTimeout(() => Backend.init(), CFG.BOOT_STEP_MS, 'Backend.init');
-      data = await withTimeout(() => Backend.getUserData(user && user.id), CFG.BOOT_STEP_MS, 'Backend.getUserData');
     } catch (e) { finish(null, null, true, e && e.message); return; }
+    try {
+      data = await withTimeout(() => Backend.getUserData(user && user.id), CFG.BOOT_DATA_MS, 'Backend.getUserData');
+    } catch (e) { console.info('[boot] user data not ready (' + (e && e.message) + '); continuing'); data = null; }
     finish(user, data, false);
   }
   // This script is the last element of <body>, so the DOM above is already parsed: start now, with

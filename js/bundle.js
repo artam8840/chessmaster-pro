@@ -10,12 +10,14 @@
 
 /* ============================ 1. CONFIG ============================ */
 const CFG = {
-  VERSION: '4.0.0',
+  VERSION: '4.1.0',
   STORE_KEY: 'chessmaster_pro_v3',
   LEGACY_KEY: 'chessmaster_pro_v2',
   ACCOUNTS_KEY: 'chessmaster_pro_accounts_v1',
   PBKDF2_ITER: 120000, PBKDF2_ITER_JS: 60000,
-  BOOT_STEP_MS: 1500, BOOT_WATCHDOG_MS: 2500,
+  BOOT_STEP_MS: 8000,   // covers one 6s cloud health probe; a failure does not block the retry
+  BOOT_DATA_MS: 15000,  // profile fetch after the probe; a slow link must not look like "no cloud"
+  BOOT_WATCHDOG_MS: 28000,
   START_FEN: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   /* Self-hosted single-threaded Stockfish 18 NNUE lite (no COOP/COEP). CDN builds are a fallback. */
   STOCKFISH_WORKER: 'vendor/stockfish/stockfish-18-lite-single.js',
@@ -194,6 +196,11 @@ const I18N = {
     onlineHelp: 'A live rated game. Colors are random. Hints, premoves and the engine are off.', friendFirst: 'Create a friend link first.', copyLink: 'Copy link',
     onlineNeedLogin: 'Log in to play online.', onlineNoHelp: 'Hints are off in online games.', onlineNoTakeback: 'No takebacks in online games.',
     cloudOff: 'Cloud database is not configured — accounts stay on this device.', cloudDown: 'Cloud database is unreachable — using on-device accounts.',
+    cloudTimeout: 'Cloud database timed out — using on-device accounts. Still retrying.',
+    cloudNetwork: 'Cloud database network error — using on-device accounts. Still retrying.',
+    cloudHttp: 'Cloud database returned HTTP {status} — using on-device accounts. Still retrying.',
+    cloudRetry: 'Retry connection',
+    cloudKeepLocal: 'Cloud database is reachable. The account you created on this device stays here and is not replaced. Sign out, then sign in, to use a cloud account.',
     cloudAccounts: 'This account is stored in the cloud database and can be used on other devices.', signUpTitleCloud: 'Create a cloud account', logInTitleCloud: 'Log in to your cloud account',
     drawOfferThem: 'Your opponent offers a draw.', drawOfferYou: 'Draw offer sent.', drawDeclinedYou: 'Draw offer declined.',
     rematchWaiting: 'Rematch requested — waiting for your opponent.', opponent: 'Opponent', illegalOnline: 'Illegal move rejected.', moveRejected: 'Move was not accepted.', youFlagged: 'You ran out of time.',
@@ -331,6 +338,11 @@ const I18N = {
     onlineHelp: 'بازی زنده و ریتینگ‌دار. رنگ‌ها تصادفی است. راهنما، پیش‌حرکت و موتور خاموش‌اند.', friendFirst: 'اول لینک دوست را بسازید.', copyLink: 'کپی لینک',
     onlineNeedLogin: 'برای بازی آنلاین وارد شوید.', onlineNoHelp: 'در بازی آنلاین راهنما خاموش است.', onlineNoTakeback: 'در بازی آنلاین برگرداندن حرکت ممکن نیست.',
     cloudOff: 'پایگاه ابری تنظیم نشده — حساب‌ها فقط روی همین دستگاه می‌مانند.', cloudDown: 'پایگاه ابری در دسترس نیست — از حساب‌های همین دستگاه استفاده می‌شود.',
+    cloudTimeout: 'زمان اتصال به پایگاه ابری تمام شد — از حساب همین دستگاه استفاده می‌شود. تلاش ادامه دارد.',
+    cloudNetwork: 'خطای شبکه در اتصال به پایگاه ابری — از حساب همین دستگاه استفاده می‌شود. تلاش ادامه دارد.',
+    cloudHttp: 'پایگاه ابری پاسخ HTTP {status} داد — از حساب همین دستگاه استفاده می‌شود. تلاش ادامه دارد.',
+    cloudRetry: 'تلاش دوباره برای اتصال',
+    cloudKeepLocal: 'پایگاه ابری وصل شد. حسابی که روی این دستگاه ساخته‌اید سر جایش می‌ماند و جایگزین نمی‌شود. برای حساب ابری، خارج شوید و دوباره وارد شوید.',
     cloudAccounts: 'این حساب در پایگاه ابری ذخیره شده و روی دستگاه‌های دیگر هم قابل استفاده است.', signUpTitleCloud: 'ساخت حساب ابری', logInTitleCloud: 'ورود به حساب ابری',
     drawOfferThem: 'حریف پیشنهاد تساوی داده است.', drawOfferYou: 'پیشنهاد تساوی فرستاده شد.', drawDeclinedYou: 'پیشنهاد تساوی رد شد.',
     rematchWaiting: 'درخواست بازی دوباره — منتظر حریف.', opponent: 'حریف', illegalOnline: 'حرکت غیرمجاز رد شد.', moveRejected: 'حرکت پذیرفته نشد.', youFlagged: 'زمان شما تمام شد.',
@@ -926,7 +938,8 @@ function writeCloudSession(s) {
 
 function makeCloudApi(cfg) {
   let session = readCloudSession();
-  const timeoutMs = 8000;
+  const timeoutMs = 15000;
+  const probeMs = 6000;
   /** User session JWT only. The publishable key stays in `apikey` and is never a Bearer token. */
   function userAuthHeader() {
     const tok = session && session.access_token;
@@ -949,7 +962,10 @@ function makeCloudApi(cfg) {
         signal: ctrl ? ctrl.signal : undefined
       });
     } catch (e) {
-      const err = new Error('unreachable'); err.unreachable = true; throw err;
+      const err = new Error(e && e.name === 'AbortError' ? 'timeout' : 'network');
+      err.cloudType = e && e.name === 'AbortError' ? 'timeout' : 'network';
+      err.unreachable = true;
+      throw err;
     } finally { clearTimeout(timer); }
     const text = await res.text();
     let json = null; try { json = text ? JSON.parse(text) : null; } catch (_) { json = { message: text }; }
@@ -970,7 +986,30 @@ function makeCloudApi(cfg) {
   return {
     get session() { return session; },
     clear() { session = null; writeCloudSession(null); },
-    async probe() { return req('/auth/v1/health', { auth: false, timeout: 1000 }); },
+    /** GET /auth/v1/health with only the apikey header (no Content-Type) so the browser
+        does not add a JSON preflight on top of the custom-header check. 6s, one retry. */
+    async probeOnce() {
+      const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, probeMs);
+      try {
+        // Only `apikey`. A Content-Type on this GET would add a second preflight.
+        const res = await fetch(cfg.url + '/auth/v1/health', { method: 'GET', headers: { apikey: cfg.key }, signal: ctrl ? ctrl.signal : undefined });
+        const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        if (!res.ok) { const err = new Error('HTTP ' + res.status); err.cloudType = 'http'; err.status = res.status; err.ms = ms; throw err; }
+        return { ok: true, ms };
+      } catch (e) {
+        if (e && e.cloudType) throw e;
+        const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        const abort = e && (e.name === 'AbortError' || e.name === 'TimeoutError');
+        const err = new Error(abort ? 'timeout' : ((e && e.message) || 'network'));
+        err.cloudType = abort ? 'timeout' : 'network';
+        err.errName = (e && e.name) || 'TypeError';
+        err.errMessage = (e && e.message) || String(e || 'network');
+        err.status = 0; err.ms = ms; err.unreachable = true;
+        throw err;
+      } finally { clearTimeout(timer); }
+    },
     async signUp(email, password, data) {
       const json = await req('/auth/v1/signup', { method: 'POST', auth: false, body: { email, password, data } });
       if (!json || !json.access_token) {
@@ -1080,10 +1119,9 @@ function makeCloudBackend(local, cfg) {
     capabilities: { cloud: true, multiDevice: true, realtime: true, exportImport: true, deviceAccountList: false, persistent: true },
     api,
     async init() {
-      await api.probe();
       if (!api.session || !api.session.access_token) { user = null; return null; }
       try {
-        if (api.session.refresh_token) { try { await api.refresh(); } catch (e) { if (e.unreachable) throw e; } }
+        if (api.session.refresh_token) { try { await api.refresh(); } catch (e) { if (e.unreachable || e.cloudType) throw e; } }
         const u = await api.user();
         if (api.session) api.session.user = u;
         setUserFromSession();
@@ -1091,7 +1129,7 @@ function makeCloudBackend(local, cfg) {
         if (row) user = profileToUser(row);
         return publicUser(user);
       } catch (e) {
-        if (e.unreachable) throw e;
+        if (e.unreachable || e.cloudType) throw e;
         api.clear(); user = null; return null;
       }
     },
@@ -1227,35 +1265,129 @@ function makeCloudBackend(local, cfg) {
   });
 }
 
+function cloudCode(e) {
+  if (!e) return 'probe-ok';
+  if (e.cloudType === 'timeout') return 'probe-timeout';
+  if (e.cloudType === 'http') return 'probe-http-' + (e.status || '?');
+  return 'probe-' + (e.errName || 'TypeError');
+}
+function paintCloudBanner() {
+  const b = document.getElementById('cloud-banner');
+  if (!b) return;
+  const kind = window.__cmCloudBanner;
+  const text = document.getElementById('cloud-banner-text');
+  const diag = document.getElementById('cloud-banner-diag');
+  const btn = document.getElementById('cloud-retry');
+  const d = window.__cmCloudDiag || {};
+  b.classList.toggle('hidden', !kind);
+  if (!kind) {
+    if (text) text.textContent = '';
+    if (diag) diag.textContent = '';
+    if (btn) btn.classList.add('hidden');
+    return;
+  }
+  const key = kind === 'unconfigured' ? 'cloudOff' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
+  if (text) text.textContent = t(key, { status: d.status || '?' });
+  if (diag) diag.textContent = [d.code, d.detail, d.ms != null ? d.ms + ' ms' : ''].filter(Boolean).join(' · ');
+  if (btn) { btn.textContent = t('cloudRetry'); btn.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
+}
+window.__cmPaintCloudBanner = paintCloudBanner;
+
 function installBackendRouter() {
   let active = Backend;
-  const state = { kind: active.kind || 'local' };
+  const state = { kind: active.kind || 'local', api: null, cloud: null, cloudReady: false, probing: false, timer: null, step: 0 };
   const forward = (name) => function () { return active[name].apply(active, arguments); };
+  function note(e, okMs) {
+    const diag = {
+      ms: e ? e.ms : okMs,
+      type: e ? (e.cloudType || 'network') : 'ok',
+      status: e ? (e.status || 0) : 0,
+      detail: e ? ((e.errName ? e.errName + ': ' : '') + (e.errMessage || e.message || '')) : '',
+      code: cloudCode(e),
+      at: Date.now()
+    };
+    window.__cmCloudDiag = diag;
+    console.info('[cloud] ' + diag.code + (diag.detail ? ' ' + diag.detail : '') + ' ' + (diag.ms != null ? diag.ms + 'ms' : ''));
+    if (e && state.kind !== 'supabase') window.__cmCloudBanner = e.cloudType || 'network';
+    paintCloudBanner();
+  }
+  async function adopt(cloud, background) {
+    let cloudUser = null;
+    const pending = cloud.init().then(u => ({ u })).catch(e => ({ e }));
+    try {
+      // Boot already spent up to 6s on the probe. Do not also wait out a 15s session refresh
+      // or the boot step falls through to a memory-only guest.
+      const raced = background ? await pending : await Promise.race([pending, new Promise(res => setTimeout(() => res({ slow: true }), 1500))]);
+      if (raced.slow) {
+        pending.then(done => {
+          if (done.e || !done.u || state.kind !== 'supabase' || !window.ChessMasterReady) return;
+          if (typeof App !== 'undefined' && App.applyAccount) App.applyAccount('home');
+        }).catch(() => { });
+      } else if (raced.e && (raced.e.cloudType || raced.e.unreachable)) throw raced.e;
+      else cloudUser = raced.u || null;
+    } catch (e) { if (e && (e.cloudType || e.unreachable)) throw e; cloudUser = null; }
+    state.api = cloud.api; state.cloud = cloud; state.cloudReady = true; window.__cmCloudApi = cloud.api;
+    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+    const deviceUser = state.kind === 'local' ? active.currentUser() : null;
+    if (background && deviceUser) {
+      window.__cmCloudBanner = 'cloudKeepLocal';
+      console.info('[cloud] reachable; keeping on-device account @' + deviceUser.username);
+      paintCloudBanner();
+      return cloudUser;
+    }
+    active = cloud; state.kind = 'supabase'; window.__cmCloudBanner = null; paintCloudBanner();
+    if (background && cloudUser && window.ChessMasterReady && typeof App !== 'undefined' && App.applyAccount) {
+      try { await App.applyAccount('home'); } catch (_) { }
+    }
+    return cloudUser;
+  }
+  function schedule(delay) { if (state.timer) clearTimeout(state.timer); state.timer = setTimeout(() => { state.timer = null; cycle(); }, delay); }
+  function nextDelay() { const gaps = [5000, 15000, 30000]; const d = state.step < gaps.length ? gaps[state.step] : 60000; state.step++; return d; }
+  async function cycle() {
+    if (state.kind === 'supabase' || state.cloudReady || state.probing || !state.cloud) return;
+    state.probing = true;
+    try {
+      const r = await state.cloud.api.probeOnce();
+      note(null, r.ms);
+      await adopt(state.cloud, true);
+    } catch (e) {
+      note(e);
+      schedule(nextDelay());
+    } finally { state.probing = false; }
+  }
+  window.__cmCloudRetry = () => { state.step = 0; if (state.timer) { clearTimeout(state.timer); state.timer = null; } cycle(); };
   const router = assertBackend({
     get kind() { return state.kind; },
+    get api() { return state.api || (active && active.api) || null; },
     get capabilities() { return active.capabilities; },
     async init() {
       const cfg = cloudCfg();
-      if (!cfg.url || !cfg.key) { window.__cmCloudBanner = 'unconfigured'; state.kind = 'local'; return active.init(); }
+      if (!cfg.url || !cfg.key) { window.__cmCloudBanner = 'unconfigured'; state.kind = 'local'; paintCloudBanner(); return active.init(); }
+      const localUser = await active.init();
       const cloud = makeCloudBackend(active, cfg);
+      state.cloud = cloud; state.api = cloud.api;
       try {
-        const user = await Promise.race([
-          cloud.init(),
-          new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { unreachable: true })), 1100))
-        ]);
-        active = cloud; state.kind = 'supabase'; window.__cmCloudBanner = null; window.__cmCloudApi = cloud.api;
-        return user;
+        const r = await cloud.api.probeOnce();
+        note(null, r.ms);
+        await adopt(cloud, false);
+        return active.currentUser();
       } catch (e) {
-        console.info('[cloud] ' + ((e && e.message) || 'unavailable') + ' — using on-device accounts');
-        window.__cmCloudBanner = 'unreachable'; window.__cmCloudApi = null; state.kind = 'local';
-        return active.init();
+        note(e);
+        cycle();
+        return localUser;
       }
     },
     currentUser: forward('currentUser'),
     listAccounts: forward('listAccounts'),
     signUp: forward('signUp'),
     logIn: forward('logIn'),
-    logOut: forward('logOut'),
+    async logOut() {
+      const r = await active.logOut();
+      if (state.cloudReady && state.kind === 'local' && state.cloud) {
+        active = state.cloud; state.kind = 'supabase'; window.__cmCloudBanner = null; window.__cmCloudApi = state.cloud.api; paintCloudBanner();
+      }
+      return r;
+    },
     getUserData: forward('getUserData'),
     saveUserData: forward('saveUserData'),
     listGames: forward('listGames'),
@@ -3647,15 +3779,12 @@ const Online = {
     on('online-draw-no', () => Online.respondDraw(false));
     on('home-online', () => { Store.data.setup.mode = 'online'; Store.save(); App.renderSetup(); App.showSetup(); });
     window.addEventListener('chessmaster:ready', () => Online.onReady());
+    const retry = document.getElementById('cloud-retry');
+    if (retry) retry.addEventListener('click', () => { if (typeof window.__cmCloudRetry === 'function') window.__cmCloudRetry(); });
     Online.paint();
   },
   paint() {
-    const b = document.getElementById('cloud-banner');
-    const kind = window.__cmCloudBanner;
-    if (b) {
-      b.classList.toggle('hidden', !kind);
-      if (kind) b.textContent = t(kind === 'unconfigured' ? 'cloudOff' : 'cloudDown');
-    }
+    if (typeof window.__cmPaintCloudBanner === 'function') window.__cmPaintCloudBanner();
     const c = document.getElementById('online-cancel'); if (c) c.textContent = t('cancel');
     const y = document.getElementById('online-draw-yes'); if (y) y.textContent = t('accept');
     const n = document.getElementById('online-draw-no'); if (n) n.textContent = t('decline');
@@ -3674,16 +3803,20 @@ const Online = {
     throw new Error('no api');
   },
   requireLogin() {
-    if (!Online.cloudOn()) { toast(t(window.__cmCloudBanner === 'unreachable' ? 'cloudDown' : 'cloudOff')); return false; }
+    const d = window.__cmCloudDiag || {};
+    const code = d.code || (window.__cmCloudBanner === 'unconfigured' ? 'not-configured' : 'not-cloud');
+    if (!Online.cloudOn()) {
+      const key = window.__cmCloudBanner === 'timeout' ? 'cloudTimeout' : window.__cmCloudBanner === 'network' ? 'cloudNetwork' : window.__cmCloudBanner === 'http' ? 'cloudHttp' : window.__cmCloudBanner === 'unconfigured' ? 'cloudOff' : 'cloudDown';
+      toast(t(key, { status: d.status || '?' }) + ' [' + code + ']');
+      return false;
+    }
     if (!Backend.currentUser()) { toast(t('onlineNeedLogin')); App.openAuth('login'); return false; }
     Online._api = Online.findApi();
-    if (!Online._api) { toast(t('cloudDown')); return false; }
+    if (!Online._api) { toast(t('cloudDown') + ' [no-api]'); return false; }
     return true;
   },
   findApi() {
-    // The router closes over the cloud backend. We attach api onto Backend when cloud is active
-    // by asking a no-op through a known method: stash during init via a hook below.
-    return window.__cmCloudApi || null;
+    return (typeof Backend !== 'undefined' && Backend.api) || window.__cmCloudApi || null;
   },
   tcParam() {
     const tc = (Store.data.setup.tc || '600,0').split(',').map(Number);
@@ -4026,8 +4159,10 @@ Online.install();
     let user = null, data = null;
     try {
       user = await withTimeout(() => Backend.init(), CFG.BOOT_STEP_MS, 'Backend.init');
-      data = await withTimeout(() => Backend.getUserData(user && user.id), CFG.BOOT_STEP_MS, 'Backend.getUserData');
     } catch (e) { finish(null, null, true, e && e.message); return; }
+    try {
+      data = await withTimeout(() => Backend.getUserData(user && user.id), CFG.BOOT_DATA_MS, 'Backend.getUserData');
+    } catch (e) { console.info('[boot] user data not ready (' + (e && e.message) + '); continuing'); data = null; }
     finish(user, data, false);
   }
   // This script is the last element of <body>, so the DOM above is already parsed: start now, with
