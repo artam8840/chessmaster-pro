@@ -320,6 +320,18 @@ const rpc = {
     g.version++; poke();
     return { ok: true, status: 'waiting', game: gameJson(g, uid) };
   },
+  leaderboard(args) {
+    const kind = ['bullet', 'blitz', 'rapid', 'puzzles'].includes(args.p_kind) ? args.p_kind : 'blitz';
+    const pack = (globalThis.__cmLb && globalThis.__cmLb[kind]) || { rows: [], provisional_rows: [], me: null };
+    return { ok: true, kind, rows: pack.rows || [], provisional_rows: pack.provisional_rows || [], me: pack.me || null };
+  },
+  daily_status() {
+    return { ok: true, day: '2026-12-01', solved: false, failed: false, attempts: 0, streak: 0, best: 0 };
+  },
+  daily_mark(args) {
+    const outcome = args.p_outcome === 'failed' ? 'failed' : 'solved';
+    return { ok: true, day: '2026-12-01', solved: outcome === 'solved', failed: outcome === 'failed', attempts: 1, streak: outcome === 'solved' ? 1 : 0, best: outcome === 'solved' ? 1 : 0 };
+  },
   delete_own_account(_a, uid) {
     users.delete(uid); profiles.delete(uid); queue.delete(uid);
     for (const [k, v] of tokens) if (v.uid === uid) tokens.delete(k);
@@ -385,7 +397,7 @@ async function handle(req, res) {
       const fn = rpc[name]; if (!fn) return send(res, 404, { message: 'missing rpc' });
       const b = await readBody(req);
       const u = name === 'username_available' ? null : authUser(req);
-      if (name !== 'username_available' && !u) return send(res, 401, { message: 'auth' });
+      if (name !== 'username_available' && name !== 'leaderboard' && !u) return send(res, 401, { message: 'auth' });
       return send(res, 200, fn(b, u && u.id));
     }
     if (path === '/rest/v1/profiles' && req.method === 'GET') {

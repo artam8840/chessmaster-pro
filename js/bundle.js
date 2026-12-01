@@ -155,7 +155,15 @@ const I18N = {
     exportDone: 'Export downloaded.',
     accountGone: 'This account was removed in another tab.',
     saved: 'Saved',
-    brandSub: 'Play · Learn · Improve', navHome: 'Home', navPlay: 'Play', navPuzzles: 'Puzzles', navAnalysis: 'Analysis', navSettings: 'Settings',
+    brandSub: 'Play · Learn · Improve', navHome: 'Home', navPlay: 'Play', navPuzzles: 'Puzzles', navBoard: 'Ranks', navAnalysis: 'Analysis', navSettings: 'Settings',
+    dailyKicker: 'One puzzle for everyone', dailyTitle: 'Daily puzzle', dailyPlay: 'Play today’s puzzle',
+    dailyRule: 'The first result counts for the streak. A mistake fails the day; you can keep playing for practice.',
+    dailySolved: 'Solved today', dailyFailed: 'Missed today — practice is still open', dailyWaiting: 'Not played yet',
+    dailyStreak: 'in a row', dailyBest: 'best', dailyNext: 'Next puzzle in', dailyGuest: 'Saved on this device until you sign in.',
+    lbTitle: 'Leaderboard', lbYou: 'Your rank', lbUnranked: 'Not ranked yet', lbEmpty: 'No established players in this list yet.',
+    lbOffline: 'Rankings come from the cloud. This device is not connected, so the list is empty.',
+    lbMissing: 'The leaderboard is not installed on the server yet.', lbGuest: 'Guests can look, but only signed-in players are listed.',
+    lbProvisional: 'Provisional — not in the ranking', lbRank: 'Rank', lbPlayer: 'Player', lbGames: 'Games', lbPeak: 'Peak',
     soundOn: 'Sound on', soundOff: 'Muted', langName: 'فارسی',
     telegram: 'Telegram', telegramAria: 'Contact on Telegram',
     ratingServerPending: 'Server ratings are not installed yet. This page is showing the ratings stored on this device. Rated online games will use them after the database update.',
@@ -306,7 +314,15 @@ const I18N = {
     exportDone: 'فایل خروجی دانلود شد.',
     accountGone: 'این حساب در زبانهٔ دیگری حذف شد.',
     saved: 'ذخیره شد',
-    brandSub: 'بازی · یادگیری · پیشرفت', navHome: 'خانه', navPlay: 'بازی', navPuzzles: 'پازل', navAnalysis: 'آنالیز', navSettings: 'تنظیمات',
+    brandSub: 'بازی · یادگیری · پیشرفت', navHome: 'خانه', navPlay: 'بازی', navPuzzles: 'پازل', navBoard: 'رده‌بندی', navAnalysis: 'آنالیز', navSettings: 'تنظیمات',
+    dailyKicker: 'یک پازل برای همه', dailyTitle: 'پازل روزانه', dailyPlay: 'پازل امروز',
+    dailyRule: 'فقط نتیجهٔ اول در روند حساب می‌شود. اشتباه یعنی امروز از دست رفته؛ برای تمرین می‌توانید ادامه دهید.',
+    dailySolved: 'امروز حل شد', dailyFailed: 'امروز از دست رفت — تمرین هنوز باز است', dailyWaiting: 'هنوز بازی نشده',
+    dailyStreak: 'روز پیاپی', dailyBest: 'بهترین', dailyNext: 'پازل بعدی تا', dailyGuest: 'تا وقتی وارد نشده‌اید روی همین دستگاه ذخیره می‌شود.',
+    lbTitle: 'رده‌بندی', lbYou: 'رتبهٔ شما', lbUnranked: 'هنوز در رده‌بندی نیستید', lbEmpty: 'هنوز بازیکن تثبیت‌شده‌ای در این فهرست نیست.',
+    lbOffline: 'رده‌بندی از پایگاه ابری می‌آید. این دستگاه وصل نیست، پس فهرست خالی است.',
+    lbMissing: 'رده‌بندی هنوز روی سرور نصب نشده.', lbGuest: 'مهمان می‌تواند ببیند، اما فقط بازیکنان واردشده فهرست می‌شوند.',
+    lbProvisional: 'موقت — خارج از رده‌بندی', lbRank: 'رتبه', lbPlayer: 'بازیکن', lbGames: 'بازی', lbPeak: 'بیشترین',
     soundOn: 'صدا روشن', soundOff: 'بی‌صدا', langName: 'English',
     telegram: 'تلگرام', telegramAria: 'ارتباط در تلگرام',
     ratingServerPending: 'ریتینگ سرور هنوز نصب نشده. این صفحه ریتینگ ذخیره‌شده روی همین دستگاه را نشان می‌دهد. بعد از به‌روزرسانی پایگاه، بازی آنلاین ریتینگ‌دار از آن استفاده می‌کند.',
@@ -402,6 +418,9 @@ const ICONS = {
   play: '<svg viewBox="0 0 24 24"><path d="M10 2h4v2h2v3h-1.6c1 .9 1.6 2.2 1.6 3.6 0 1.4-.6 2.6-1.5 3.4l1.5 4H8l1.5-4C8.6 13.2 8 12 8 10.6 8 9.2 8.6 7.9 9.6 7H8V4h2V2zM6 20h12v2H6z"/></svg>',
   puzzle: '<svg viewBox="0 0 24 24"><path d="M10 3a2 2 0 0 1 4 0v2h4a1 1 0 0 1 1 1v4h-1.5a2 2 0 1 0 0 4H19v4a1 1 0 0 1-1 1h-4v-1.5a2 2 0 1 0-4 0V21H6a1 1 0 0 1-1-1v-4h1.5a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4V3z"/></svg>',
   analysis: '<svg viewBox="0 0 24 24"><path d="M3 20h18v2H3v-2zm2-2V9h3v9H5zm5 0V4h3v14h-3zm5 0v-6h3v6h-3z"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a5 5 0 0 1-4 4.9V14a4 4 0 0 1-3 3.9V20h3v2H8v-2h3v-2.1A4 4 0 0 1 8 14v-1.1A5 5 0 0 1 4 8V5h3V3zm10 4V5h1v3a3 3 0 0 1-1 2.2V7zM7 7v3.2A3 3 0 0 1 6 8V5h1v2z"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v16H4V4h3V2zm11 8H6v8h12v-8z"/></svg>',
+  flame: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 4 5.5 4 9a4 4 0 0 1-1.2 2.9c.2-2.2-1.2-3.6-2.6-4.4.4 2.2-1 3.2-1.8 4.4-.5.8-.9 1.6-.9 2.6 0 .5.1 1 .3 1.4A5.5 5.5 0 0 1 6.5 12C6.5 7.2 12 6 12 2zm0 20a3.6 3.6 0 0 1-3.6-3.6c0-1.8 1.8-2.8 1.8-4.6 1.8 1 5.4 2.8 5.4 4.6A3.6 3.6 0 0 1 12 22z"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.8a7 7 0 0 1 0 2l2 1.8-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.8a7 7 0 0 1 0-2l-2-1.8 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9l.5-2.6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9zm12.5 3a4.5 4.5 0 0 0-2-3.7v7.4a4.5 4.5 0 0 0 2-3.7zm-2-7.8v2.1a7 7 0 0 1 0 11.4v2.1a9 9 0 0 0 0-15.6z"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4V9zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2-2-2z"/></svg>',
@@ -533,6 +552,7 @@ const Store = {
       name: '', avatar: 0,
       ratings: { bullet: r(1500), blitz: r(1500), rapid: r(1500), puzzles: r(1200) },
       puzzle: { solved: [], bits: '', streak: 0, bestStreak: 0, attempts: 0 },
+      daily: { results: {}, best: 0 },
       recent: [],
       settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa', reviewSpeed: 'fast' },
       setup: { mode: 'ai', bot: 'kian', color: 'r', tc: '600,0', rated: true, autoFlip: false }
@@ -2913,11 +2933,12 @@ const App = {
   onEngineKind() { this.setEngineTag(); },
 
   /* ---------- context helpers ---------- */
-  ctx() { return this.view === 'analysis' ? this.A : this.view === 'puzzles' ? this.Z : this.P; },
+  ctx() { return this.view === 'analysis' ? this.A : this.view === 'puzzles' ? this.Z : this.view === 'daily' ? this.D : this.P; },
   displayFen() { const c = this.ctx(); return c.game.fenAt(c.viewPly); },
   movableColor() {
     if (this.view === 'analysis') return 'both';
     if (this.view === 'puzzles') { const z = this.Z; return z.state === 'solving' ? z.orientation : null; }
+    if (this.view === 'daily') { const d = this.D; return d && d.state === 'solving' ? d.orientation : null; }
     if (this.view !== 'play') return null;
     const P = this.P; if (!P.started || P.over) return null;
     if (P.mode === 'local') return 'both';
@@ -2930,13 +2951,14 @@ const App = {
   },
   beforeInteract() {
     const c = this.ctx();
-    if ((this.view === 'play' || this.view === 'puzzles') && c.viewPly !== c.game.length) { this.goToPly(c.game.length); }
+    if ((this.view === 'play' || this.view === 'puzzles' || this.view === 'daily') && c.viewPly !== c.game.length) { this.goToPly(c.game.length); }
     return true;
   },
   onBoardMove(mv) {
     if (this.view === 'play') return this.playMove(mv, false);
     if (this.view === 'analysis') return this.analysisMove(mv);
     if (this.view === 'puzzles') return this.puzzleMove(mv);
+    if (this.view === 'daily') return this.dailyMove(mv);
   },
   onPremove(pm) {
     const P = this.P; P.premove = pm; this.board.setPremove(pm);
@@ -2947,25 +2969,30 @@ const App = {
   show(view) {
     const prev = this.view; this.view = view;
     if (prev === 'puzzles' && view !== 'puzzles') this.Z.gen++;
+    if (prev === 'daily' && view !== 'daily' && this.D) this.D.gen++;
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
     $('view-home').classList.toggle('hidden', view !== 'home');
     $('view-profile').classList.toggle('hidden', view !== 'profile');
+    const lb = $('view-leaderboard'); if (lb) lb.classList.toggle('hidden', view !== 'leaderboard');
     $('view-board').classList.toggle('hidden', this.isPage());
     try { history.replaceState(null, '', view === 'home' ? location.pathname + location.search : '#' + view); } catch (_) { }
-    if (view === 'home') { this.renderHome(); return; }
-    if (view === 'profile') { this.renderProfile(); return; }
+    if (view === 'home') { this.renderHome(); if (typeof Daily !== 'undefined') Daily.paintHome(); return; }
+    if (view === 'profile') { this.renderProfile(); if (typeof Daily !== 'undefined') Daily.paintProfile(); return; }
+    if (view === 'leaderboard') { this.renderLeaderboard(); return; }
     $('panel-setup').classList.toggle('hidden', !(view === 'play' && !this.P.started));
     $('panel-game').classList.toggle('hidden', !(view === 'analysis' || (view === 'play' && this.P.started)));
     $('panel-puzzles').classList.toggle('hidden', view !== 'puzzles');
+    const pd = $('panel-daily'); if (pd) pd.classList.toggle('hidden', view !== 'daily');
     $('btn-back-game').classList.add('hidden');
     if (view === 'puzzles' && (!this.Z.puzzle || this.Z.state === 'idle')) this.nextPuzzle();
+    if (view === 'daily') this.openDaily();
     this.board.clearDrawings(); this.board.setSysArrows([]); this.board.setBadge(null);
     this.board.setPremove(view === 'play' ? this.P.premove : null);
     this.layout(); this.refresh(false);
   },
   /** Full re-render of the board area for the active context. */
   /** Non-board pages (home dashboard, profile). */
-  isPage() { return this.view === 'home' || this.view === 'profile'; },
+  isPage() { return this.view === 'home' || this.view === 'profile' || this.view === 'leaderboard'; },
   refresh(animate, lastPlyObj) {
     if (this.isPage()) return;
     const c = this.ctx();
@@ -2977,8 +3004,9 @@ const App = {
     this.board.setPosition(fen, { lastMove: ply ? { from: ply.from, to: ply.to } : null, animate: animate && ply ? ply : (animate && lastPlyObj) || null, check });
     if (this.view === 'play') this.board.setPremove(this.P.premove);
     this.renderBars(); this.renderCaptured(); this.renderClocks();
-    if (this.view !== 'puzzles') { this.renderMoveList(); this.renderOpening(); this.renderGamePanel(); this.applyReviewOverlay(); }
-    else this.renderPuzzlePanel();
+    if (this.view === 'puzzles') this.renderPuzzlePanel();
+    else if (this.view === 'daily') this.renderDailyPanel();
+    else { this.renderMoveList(); this.renderOpening(); this.renderGamePanel(); this.applyReviewOverlay(); }
     this.scheduleEval();
   },
   goToPly(p) {
@@ -2988,13 +3016,13 @@ const App = {
     if (forward && p > 0) { const ply = c.game.plies[p - 1]; Sound.forMove(ply, ply.check, false); }
     this.refresh(forward);
   },
-  step(d) { if (this.view === 'puzzles') return; this.goToPly(this.ctx().viewPly + d); },
+  step(d) { if (this.view === 'puzzles' || this.view === 'daily') return; this.goToPly(this.ctx().viewPly + d); },
   flip() { const c = this.ctx(); c.orientation = other(c.orientation); this.refresh(false); },
 
   /* ---------- layout / responsive board size ---------- */
   layout() {
     const vw = window.innerWidth, vh = window.innerHeight;
-    const showEval = this.view !== 'puzzles' && (Store.data.settings.evalBar || this.view === 'analysis');
+    const showEval = this.view !== 'puzzles' && this.view !== 'daily' && (Store.data.settings.evalBar || this.view === 'analysis');
     const evalW = showEval ? 30 : 0;
     $('evalbar').classList.toggle('hidden', !showEval);
     let size;
@@ -3012,6 +3040,7 @@ const App = {
     if (v === 'play' && P.mode === 'ai') return color === P.userColor ? this.me() : { name: P.bot.name, rating: P.bot.elo + (P.bot.plus ? '+' : ''), av: botAvatar(P.bot) };
     if (v === 'play') return { name: color === 'w' ? t('player1') : t('player2'), rating: '', av: color === 'w' ? '♔' : '♚' };
     if (v === 'puzzles') return color === this.Z.orientation ? this.me('puzzles') : { name: LANG === 'fa' ? 'پازل' : 'Puzzle', rating: '', av: '🧩' };
+    if (v === 'daily') return color === this.D.orientation ? this.me('puzzles') : { name: t('dailyTitle'), rating: this.D.puzzle ? this.D.puzzle.rating : '', av: icon('calendar') };
     const h = this.A.game.headers || {};
     return { name: (color === 'w' ? h.White : h.Black) || (color === 'w' ? t('sideWhite') : t('sideBlack')), rating: (color === 'w' ? h.WhiteElo : h.BlackElo) || '', av: color === 'w' ? '♔' : '♚' };
   },
@@ -3651,6 +3680,7 @@ const App = {
     const tb = $('recent-body');
     tb.innerHTML = d.recent.length ? d.recent.map((g, i) => `<tr><td style="font-weight:700">${esc(g.opp)}</td><td><span class="res ${g.res}">${esc(t(g.res === 'W' ? 'win' : g.res === 'L' ? 'loss' : 'draw'))}</span></td><td class="mono hide-m">${esc(g.tc)}</td><td class="mono">${g.delta === null || g.delta === undefined ? '—' : g.delta >= 0 ? `<span class="dpos">+${g.delta}</span>` : `<span class="dneg">${g.delta}</span>`}</td><td class="mono hide-m" style="color:var(--dim)">${esc(g.date)}</td><td><button class="btn btn-sec btn-sm" data-recent="${i}">${esc(t('analyzeGame'))}</button></td></tr>`).join('')
       : `<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:20px">${esc(t('noGames'))}</td></tr>`;
+    if (typeof Daily !== 'undefined') Daily.paintHome();
   },
   chartCat: 'rapid',
   renderChart() {
@@ -3905,6 +3935,7 @@ Object.assign(App, {
     $('pf-pw-user').value = u ? u.username : ''; $('pf-pw-err').textContent = '';
     this.renderAccountUI();
     this.loadCloudRatings();
+    if (typeof Daily !== 'undefined') Daily.paintProfile();
   },
   paintProfileChart(cat) {
     this._pfCat = cat;
@@ -4290,6 +4321,18 @@ window.runChessSelfTest = async function runChessSelfTest(opts = {}) {
     const tiny = Review.classify(miss, { score: { type: 'cp', value: 80 }, best: 'e2e4', second: { type: 'cp', value: 40 } }, { score: { type: 'cp', value: 30 }, best: null }, 24, null);
     assert(tiny.cls === 'excellent' || tiny.cls === 'good' || tiny.cls === 'inaccuracy', 'small loss class ' + tiny.cls);
     return 'ok';
+  });
+  await test('Daily puzzle uses the Tehran day, one slot, and a streak that a missed day resets', () => {
+    assert(Daily.dayKey(new Date('2026-12-01T20:29:00Z')) === '2026-12-01', 'before Tehran midnight');
+    assert(Daily.dayKey(new Date('2026-12-01T20:30:00Z')) === '2026-12-02', 'after Tehran midnight');
+    const slot = Daily.slot('2026-12-01', 19998);
+    assert(slot === Daily.slot('2026-12-01', 19998) && slot !== Daily.slot('2026-12-02', 19998), 'slot not stable');
+    assert(Daily.streak({ '2026-12-01': 'solved' }, '2026-12-02') === 1, 'streak still alive today');
+    assert(Daily.streak({ '2026-12-01': 'solved' }, '2026-12-03') === 0, 'missed day did not reset');
+    assert(Daily.streak({ '2026-12-01': 'solved', '2026-12-02': 'failed' }, '2026-12-02') === 0, 'failure did not end the streak');
+    assert(Daily.apply({ '2026-12-01': 'solved' }, '2026-12-01', 'failed')['2026-12-01'] === 'solved', 'second result replaced the first');
+    assert(Daily.best({ '2026-12-01': 'solved', '2026-12-02': 'solved', '2026-12-04': 'solved' }) === 2, 'best streak');
+    return 'Tehran slot ' + slot;
   });
   await test('Clock: countdown, increment and flag detection', async () => {
     let flagged = null; const ck = new ChessClock({ onFlag: c => { flagged = c; } }); ck.setup(1, 2); ck.ms = { w: 600, b: 600 };
@@ -4772,6 +4815,252 @@ const Online = {
 };
 
 Online.install();
+
+/* ---- 15_social.js ---- */
+/* Leaderboard and the daily puzzle.
+   The calendar day is Asia/Tehran (UTC+3:30, no daylight saving). Everyone
+   shares that civil date, so the puzzle index is the same on every device.
+   A rating with RD of 110 or more is provisional: it is not given a rank. */
+const TEHRAN_MS = (3 * 60 + 30) * 60 * 1000;
+const Daily = {
+  RD_RANKED: 110,
+  dayKey(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return new Date(d.getTime() + TEHRAN_MS).toISOString().slice(0, 10);
+  },
+  nextMidnight(date) {
+    const day = this.dayKey(date || new Date());
+    const [y, m, dd] = day.split('-').map(Number);
+    return Date.UTC(y, m - 1, dd + 1) - TEHRAN_MS;
+  },
+  shift(day, n) {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  },
+  slot(day, total) {
+    const [y, m, d] = day.split('-').map(Number);
+    const n = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(2020, 0, 1)) / 86400000);
+    const t = total > 0 ? total : 1;
+    return ((n % t) + t) % t;
+  },
+  apply(results, day, outcome) {
+    const next = Object.assign({}, results || {});
+    if (next[day] !== 'solved' && next[day] !== 'failed') next[day] = outcome;
+    return next;
+  },
+  streak(results, today) {
+    const res = results || {};
+    if (res[today] === 'failed') return 0;
+    let cursor = res[today] === 'solved' ? today : this.shift(today, -1);
+    let n = 0;
+    while (res[cursor] === 'solved') { n++; cursor = this.shift(cursor, -1); }
+    return n;
+  },
+  best(results) {
+    const days = Object.keys(results || {}).filter(d => results[d] === 'solved').sort();
+    let best = 0, run = 0, prev = null;
+    for (const d of days) {
+      run = prev && this.shift(prev, 1) === d ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = d;
+    }
+    return best;
+  },
+  state() {
+    const bag = (Store.data && Store.data.daily) || { results: {}, best: 0 };
+    const today = this.dayKey(new Date());
+    const results = bag.results || {};
+    return {
+      day: today,
+      outcome: results[today] || '',
+      streak: this.streak(results, today),
+      best: Math.max(bag.best || 0, this.best(results)),
+      results
+    };
+  },
+  countdown(now) {
+    const at = now || new Date();
+    const ms = Math.max(0, this.nextMidnight(at) - at.getTime());
+    const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+    const p = n => (n < 10 ? '0' : '') + n;
+    return p(h) + ':' + p(m) + ':' + p(s);
+  },
+  formatDay(day) {
+    const [y, m, d] = day.split('-').map(Number);
+    try {
+      return new Intl.DateTimeFormat(typeof LANG !== 'undefined' && LANG === 'fa' ? 'fa-IR' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+    } catch (_) { return day; }
+  },
+  streakLine(streak, best) {
+    return icon('flame') + '<span class="tabnums">' + streak + '</span> ' + t('dailyStreak') + ' · ' + t('dailyBest') + ' <span class="tabnums">' + best + '</span>';
+  },
+  async puzzleFor(day) {
+    const idx = await Puzzles.ensureIndex();
+    const total = (idx && idx.total) || (typeof PUZZLES !== 'undefined' ? PUZZLES.length : 1);
+    const slot = this.slot(day, total);
+    if (!idx) return PUZZLES[slot % PUZZLES.length];
+    for (const band of idx.bands) {
+      const list = await Puzzles.ensureBand(band.id);
+      const hit = list.find(p => p.n === slot);
+      if (hit) return hit;
+    }
+    return PUZZLES[slot % PUZZLES.length];
+  },
+  paintCountdown() {
+    const html = esc(t('dailyNext')) + ' <span class="tabnums">' + this.countdown() + '</span>';
+    const a = document.getElementById('daily-home-count'); if (a) a.innerHTML = html;
+    const b = document.getElementById('daily-count'); if (b) b.innerHTML = html;
+  },
+  paintHome() {
+    const s = this.state();
+    const el = document.getElementById('daily-home-streak'); if (el) el.innerHTML = this.streakLine(s.streak, s.best);
+    const sub = document.getElementById('daily-home-sub');
+    if (sub) {
+      const key = s.outcome === 'solved' ? 'dailySolved' : s.outcome === 'failed' ? 'dailyFailed' : 'dailyWaiting';
+      sub.textContent = t(key) + (Backend.currentUser() ? '' : ' · ' + t('dailyGuest'));
+    }
+    this.paintCountdown();
+  },
+  paintProfile() {
+    const s = this.state();
+    const el = document.getElementById('pf-daily');
+    if (el) el.innerHTML = this.streakLine(s.streak, s.best);
+  },
+  saveLocal(outcome) {
+    const today = this.dayKey(new Date());
+    const bag = Store.data.daily || { results: {}, best: 0 };
+    bag.results = this.apply(bag.results, today, outcome);
+    bag.best = Math.max(bag.best || 0, this.best(bag.results));
+    Store.data.daily = bag;
+    Store.save();
+    return this.state();
+  },
+  async push(outcome) {
+    const local = this.saveLocal(outcome);
+    if (!(Backend.currentUser() && Backend.kind === 'supabase' && Backend.api)) return local;
+    try {
+      const res = await Backend.api.rpc('daily_mark', { p_outcome: outcome });
+      if (res && res.ok) return res;
+    } catch (e) { if (!(cloudMissing(e))) console.info('[daily] kept on this device', e && e.message); }
+    return local;
+  }
+};
+
+function cloudMissing(e) {
+  const blob = String((e && e.code) || '') + ' ' + String((e && e.message) || '') + ' ' + String((e && e.status) || '');
+  return e && (e.status === 404 || e.status === 401 || e.status === 403 || /42501|PGRST202|PGRST205|not found|missing rpc/i.test(blob));
+}
+
+Object.assign(App, {
+  D: { game: new GameState(), viewPly: 0, orientation: 'w', state: 'idle', puzzle: null, failed: false, gen: 0, locked: '' },
+  lbKind: 'blitz',
+  async renderLeaderboard() {
+    this._lbGen = (this._lbGen || 0) + 1; const gen = this._lbGen;
+    const note = $('lb-note'), table = $('lb-table'), prov = $('lb-prov'), wrap = $('lb-prov-wrap'), you = $('lb-you');
+    document.querySelectorAll('#lb-tabs button').forEach(b => b.classList.toggle('active', b.dataset.lb === this.lbKind));
+    if (you) you.textContent = '';
+    if (!(Backend.capabilities && Backend.capabilities.cloud && Backend.api)) {
+      if (note) { note.textContent = t('lbOffline'); note.classList.remove('hidden'); }
+      if (table) table.innerHTML = '';
+      if (wrap) wrap.classList.add('hidden');
+      return;
+    }
+    let data = null, missing = false;
+    try { data = await Backend.api.rpc('leaderboard', { p_kind: this.lbKind, p_limit: 100 }); }
+    catch (e) { missing = cloudMissing(e); if (!missing) console.info('[leaderboard]', e && e.message); }
+    if (gen !== this._lbGen) return;
+    const signedIn = !!(Backend.currentUser && Backend.currentUser());
+    if (!data || data.ok === false || missing) {
+      if (note) { note.textContent = t(missing ? 'lbMissing' : 'lbOffline'); note.classList.remove('hidden'); }
+      if (table) table.innerHTML = '';
+      if (wrap) wrap.classList.add('hidden');
+      return;
+    }
+    if (note) {
+      note.textContent = signedIn ? '' : t('lbGuest');
+      note.classList.toggle('hidden', signedIn);
+    }
+    const head = `<thead><tr><th>${esc(t('lbRank'))}</th><th>${esc(t('lbPlayer'))}</th><th>${esc(t('rating'))}</th><th>${esc(t('lbGames'))}</th><th class="hide-m">${esc(t('lbPeak'))}</th></tr></thead>`;
+    const row = r => `<tr class="${signedIn && r.you ? 'lb-me' : ''}${r.provisional ? ' lb-prov' : ''}"><td class="tabnums">${r.rank == null ? '—' : r.rank}</td><td><span class="avatar" style="width:28px;height:28px;font-size:16px">${esc(App.avatarGlyph(r.avatar || 0))}</span> ${esc(r.display_name || r.username || '')} <span class="ltr" style="color:var(--dim)">@${esc(r.username || '')}</span></td><td class="tabnums">${r.provisional ? '?' : r.rating}</td><td class="tabnums">${r.games}</td><td class="tabnums hide-m">${r.peak}</td></tr>`;
+    const rows = data.rows || [];
+    if (table) table.innerHTML = head + '<tbody>' + (rows.length ? rows.map(row).join('') : `<tr><td colspan="5" class="lb-empty">${esc(t('lbEmpty'))}</td></tr>`) + '</tbody>';
+    const extra = data.provisional_rows || [];
+    if (wrap) wrap.classList.toggle('hidden', !extra.length);
+    if (prov) prov.innerHTML = extra.length ? head + '<tbody>' + extra.map(row).join('') + '</tbody>' : '';
+    if (you) {
+      if (!signedIn || !data.me) you.textContent = signedIn && !data.me ? t('lbUnranked') : '';
+      else if (data.me.provisional) you.textContent = t('lbUnranked');
+      else you.textContent = t('lbYou') + ' ' + data.me.rank;
+    }
+  },
+  async openDaily() {
+    const D = this.D; D.gen++; const gen = D.gen;
+    const day = Daily.dayKey(new Date());
+    let puzzle;
+    try { puzzle = await Daily.puzzleFor(day); }
+    catch (_) { puzzle = PUZZLES[Daily.slot(day, PUZZLES.length)]; }
+    if (gen !== D.gen) return;
+    const st = Daily.state();
+    Object.assign(D, { puzzle, game: new GameState(puzzle.fen), viewPly: 0, step: 0, state: 'opp', failed: st.outcome === 'failed', locked: st.outcome, gen });
+    D.orientation = other(D.game.turn);
+    this.board.clearDrawings(); this.board.setSysArrows([]);
+    if (this.view === 'daily') this.refresh(false);
+    setTimeout(() => { if (gen !== D.gen) return; this.dailyAuto(gen); }, 650);
+    this.renderDailyPanel();
+  },
+  dailyAuto(gen) {
+    const D = this.D; if (gen !== D.gen || !D.puzzle) return;
+    const ply = D.game.move(Rules.parseUci(D.puzzle.moves[D.step]));
+    if (!ply) return;
+    D.step++; D.viewPly = D.game.length;
+    if (this.view === 'daily') { this.refresh(true); Sound.forMove(ply, ply.check, false); }
+    D.state = D.step >= D.puzzle.moves.length ? 'solved' : 'solving';
+    this.renderDailyPanel();
+  },
+  dailyMove(mv) {
+    const D = this.D; if (D.state !== 'solving' || !D.puzzle) return false;
+    const expected = D.puzzle.moves[D.step];
+    const ply = D.game.move(mv); if (!ply) { this.refresh(false); return false; }
+    const isLast = D.step === D.puzzle.moves.length - 1;
+    const correct = ply.uci === expected || (isLast && D.game.chess.in_checkmate());
+    D.viewPly = D.game.length; this.refresh(true); Sound.forMove(ply, ply.check, false);
+    const gen = D.gen;
+    if (!correct) {
+      D.state = 'wrong';
+      if (!D.locked) { D.locked = 'failed'; D.failed = true; Daily.push('failed').then(() => this.renderDailyPanel()); }
+      Sound.play('wrong'); this.renderDailyPanel();
+      setTimeout(() => { if (gen !== D.gen) return; D.game.undo(); D.viewPly = D.game.length; D.state = 'solving'; this.refresh(false); this.renderDailyPanel(); }, 700);
+      return true;
+    }
+    D.step++;
+    if (D.step >= D.puzzle.moves.length) {
+      D.state = 'solved';
+      if (!D.locked) { D.locked = 'solved'; Daily.push('solved').then(() => { Daily.paintHome(); this.renderDailyPanel(); }); }
+      setTimeout(() => Sound.play('correct'), 120);
+      this.renderDailyPanel();
+      return true;
+    }
+    D.state = 'opp'; this.renderDailyPanel();
+    setTimeout(() => this.dailyAuto(gen), 450);
+    return true;
+  },
+  renderDailyPanel() {
+    const D = this.D, s = Daily.state();
+    const status = $('daily-status');
+    const outcome = D.locked || s.outcome;
+    if (status) status.textContent = outcome === 'solved' ? t('dailySolved') : outcome === 'failed' ? t('dailyFailed') : t('dailyWaiting');
+    const meta = $('daily-meta');
+    if (meta && D.puzzle) meta.innerHTML = esc(Daily.formatDay(s.day)) + ' · ' + Daily.streakLine(s.streak, s.best) + ' · <span class="tabnums">' + D.puzzle.rating + '</span>';
+    Daily.paintCountdown();
+  }
+});
+
+document.addEventListener('click', e => {
+  const tab = e.target.closest && e.target.closest('#lb-tabs [data-lb]');
+  if (tab && window.App) { App.lbKind = tab.dataset.lb; App.renderLeaderboard(); }
+  if (e.target.closest && e.target.closest('#daily-open')) App.show('daily');
+});
+setInterval(() => { try { Daily.paintCountdown(); } catch (_) { } }, 1000);
 
 /* ---- 12_boot.js ---- */
 /* ============================ 14. BOOT ============================

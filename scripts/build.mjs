@@ -14,7 +14,7 @@ const assetV = assetVersion();
 const files = [
   '01_config.js', '02_i18n.js', '03_store_sound.js', '03b_accounts.js', '03c_backend.js', '03d_cloud.js', '03e_glicko.js',
   '04_rules.js', '05_board.js', '06_engine.js', '07_clock.js', '08_review.js',
-  '09_app.js', '10_app2.js', '10b_accounts_ui.js', '11_selftest.js', '14_online.js', '12_boot.js'
+  '09_app.js', '10_app2.js', '10b_accounts_ui.js', '11_selftest.js', '14_online.js', '15_social.js', '12_boot.js'
 ];
 const src = files.map(f => `/* ---- ${f} ---- */\n` + readFileSync(join(root, 'js', f), 'utf8').replace(/\s*$/, '\n')).join('\n');
 writeFileSync(join(root, 'js', 'bundle.js'), src);

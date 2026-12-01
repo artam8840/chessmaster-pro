@@ -52,6 +52,8 @@ async function run(browser) {
   if (browserName === 'chromium') {
     const sql = readFileSync(new URL('../supabase/migrations/2026-12-01-glicko2.sql', import.meta.url), 'utf8');
     ok('anon cannot write server ratings', /enable row level security/i.test(sql) && /player_ratings_read/.test(sql) && !/player_ratings for insert/i.test(sql) && /revoke all on function public\.cm_glicko_update/i.test(sql) && /grant select on public\.player_ratings, public\.rating_history to anon, authenticated/i.test(sql) && !/grant\s+(insert|update|delete|all)\s+on\s+public\.player_ratings/i.test(sql) && !/grant execute on function public\.cm_glicko_update/i.test(sql));
+    const social = readFileSync(new URL('../supabase/migrations/2026-12-02-leaderboard-daily.sql', import.meta.url), 'utf8');
+    ok('leaderboard and daily grants are explicit', /grant execute on function public\.leaderboard\(text, int\) to anon, authenticated/.test(social) && /grant execute on function public\.daily_mark\(text\) to authenticated/.test(social) && /grant select on public\.daily_puzzle_results to authenticated/.test(social) && !/grant insert/i.test(social) && !/grant update/i.test(social));
   }
   // ---- unconfigured cloud falls back, banner visible, self-test, stage 1-3 smoke ----
   let { ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } });
@@ -62,6 +64,15 @@ async function run(browser) {
   ok('backend stays local', await page.evaluate(() => Backend.kind === 'local' && !Backend.capabilities.cloud));
   const self = await page.evaluate(() => window.runChessSelfTest({ quiet: true }));
   ok('self-test', self.failed === 0, `${self.passed}/${self.total} engine=${self.engine}`);
+  ok('daily card is on the home screen', await page.locator('#daily-card').isVisible() && /پازل روزانه/.test(await page.locator('#daily-card').innerText()));
+  await page.evaluate(() => App.show('leaderboard'));
+  ok('offline leaderboard stays empty and explains itself', /ابری/.test(await page.locator('#lb-note').innerText()));
+  ok('leaderboard fits the viewport', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+  await page.evaluate(() => App.show('daily'));
+  await page.waitForFunction(() => App.view === 'daily' && App.D && App.D.puzzle && App.D.puzzle.id, null, { timeout: 20000 });
+  ok('the same Tehran day always picks the same puzzle', await page.evaluate(async () => (await Daily.puzzleFor(Daily.dayKey(new Date()))).id === App.D.puzzle.id));
+  ok('daily layout fits the viewport', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+  await page.evaluate(() => App.show('home'));
   await page.waitForFunction(() => Engines.player.kind === 'stockfish' || Engines.player.kind === 'builtin', null, { timeout: 25000 });
   const kind = await page.evaluate(() => Engines.player.kind + '/' + (Engines.player.buildName || ''));
   ok('engine available', /stockfish|builtin/.test(kind), kind);
@@ -168,6 +179,41 @@ async function run(browser) {
     hidden: document.getElementById('pf-rating-note').classList.contains('hidden')
   }));
   ok('a 42501 rating read keeps the local ratings', deniedRes.status() === 401 && /1500/.test(afterDeny.text) && afterDeny.hidden && !errors.some(e => e.startsWith('pageerror')), afterDeny.text.replace(/\s+/g, ' ').slice(0, 160));
+  await ctx.close();
+
+  ({ ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false } }));
+  await page.route('**/rest/v1/rpc/leaderboard**', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      ok: true, kind: 'blitz',
+      rows: [
+        { rank: 1, user_id: 'u1', username: 'nima', display_name: 'Nima', avatar: 2, rating: 1820, rd: 70, games: 40, peak: 1900, provisional: false, you: false },
+        { rank: 2, user_id: 'me', username: 'you', display_name: 'You', avatar: 1, rating: 1600, rd: 80, games: 12, peak: 1700, provisional: false, you: true }
+      ],
+      provisional_rows: [{ rank: null, user_id: 'p', username: 'newp', display_name: 'New', avatar: 0, rating: 1500, rd: 350, games: 0, peak: 1500, provisional: true, you: false }],
+      me: null
+    })
+  }));
+  await page.evaluate(() => App.show('leaderboard'));
+  await page.waitForFunction(() => /Nima/.test(document.getElementById('lb-table').innerText));
+  ok('leaderboard ranks established players and separates provisional ones', /Nima/.test(await page.locator('#lb-table').innerText()) && /New/.test(await page.locator('#lb-prov').innerText()) && !/New/.test(await page.locator('#lb-table').innerText()));
+  ok('a guest is told they are not listed', /مهمان|Guest/.test(await page.locator('#lb-note').innerText()));
+  ok('a guest is not given a personal rank', (await page.locator('#lb-you').innerText()).trim() === '' && await page.locator('tr.lb-me').count() === 0);
+  await page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 1, lang: 'fa' }), 'rk' + Math.floor(Math.random() * 1e6));
+  await page.unroute('**/rest/v1/rpc/leaderboard**');
+  await page.route('**/rest/v1/rpc/leaderboard**', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, kind: 'blitz', rows: [], provisional_rows: [], me: { rank: 140, rating: 1510, rd: 90, games: 8, peak: 1600, provisional: false, in_top: false } })
+  }));
+  await page.evaluate(async () => { window.Backend = Backend; await App.renderLeaderboard(); });
+  await page.waitForFunction(() => /140/.test(document.getElementById('lb-you').textContent));
+  ok('your rank is shown outside the top 100', /140/.test(await page.locator('#lb-you').innerText()));
+  await page.unroute('**/rest/v1/rpc/leaderboard**');
+  await page.route('**/rest/v1/rpc/leaderboard**', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }) }));
+  await page.evaluate(() => App.renderLeaderboard());
+  await page.waitForFunction(() => /نصب|installed/i.test(document.getElementById('lb-note').innerText));
+  ok('a missing leaderboard function does not crash', !errors.some(e => e.startsWith('pageerror')));
+  ok('ranked layout fits the viewport', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
   await ctx.close();
 
   // ---- lichess puzzle chunks ----
