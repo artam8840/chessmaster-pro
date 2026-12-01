@@ -37,6 +37,11 @@
     try {
       data = await withTimeout(() => Backend.getUserData(user && user.id), CFG.BOOT_DATA_MS, 'Backend.getUserData');
     } catch (e) { console.info('[boot] user data not ready (' + (e && e.message) + '); continuing'); data = null; }
+    if (!data && user) {
+      data = Store.defaults();
+      data.name = user.displayName || user.username || '';
+      data.avatar = user.avatar || 0;
+    }
     finish(user, data, false);
   }
   // This script is the last element of <body>, so the DOM above is already parsed: start now, with

@@ -402,7 +402,13 @@ html[dir=rtl] .ltr-inp::placeholder{text-align:right}
 
 /* Cloud banner + online play */
 .cloud-banner{background:#3a3328;color:#f3e6c8;padding:8px 14px;font-size:.86rem;font-weight:700;text-align:center;border-bottom:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:6px}
+.cloud-banner.reconnecting{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:4px 10px;font-size:.75rem;gap:6px;font-weight:600}
 .cloud-banner.hidden{display:none}
+@media (max-width:700px){
+  .cloud-banner{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:4px 8px;font-size:.72rem;gap:4px}
+  .cloud-banner .cloud-diag{font-size:.65rem}
+  .cloud-banner .btn{padding:2px 8px;font-size:.72rem}
+}
 .cloud-diag{font-weight:600;font-size:.75rem;color:#d6c4a4;direction:ltr}
 .cloud-modal-box{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px;padding:9px 11px;border-radius:8px;background:#3a3328;color:#f3e6c8;font-size:.82rem;font-weight:700}
 .cloud-modal-box.hidden{display:none}
