@@ -92,7 +92,9 @@ const I18N = {
     haveAccount: 'Already have an account? Log in',
     continueGuest: 'Continue as guest',
     deviceOnly: 'Accounts are stored only in this browser on this device — there is no server. Use Export to move an account to another device.',
-    storageWarn: 'Storage is blocked in this browser view, so accounts and progress will be lost when this page is closed.',
+    storageWarn: 'This browser refused site storage ({name}). An account kept only in this tab is lost when the page closes.',
+    storageQuota: 'This browser refused to store more data ({name}). An account kept only in this tab can be lost when the page closes.',
+    storageError: 'Site storage failed ({name}). An account kept only in this tab can be lost when the page closes.',
     guestName: 'Guest',
     guestBadge: 'Guest · not signed in',
     guestRowSub: 'Play without an account',
@@ -202,6 +204,7 @@ const I18N = {
     cloudRetry: 'Retry connection',
     cloudKeepLocal: 'Cloud database is reachable. The account you created on this device stays here and is not replaced. Sign out, then sign in, to use a cloud account.',
     cloudAccounts: 'This account is stored in the cloud database and can be used on other devices.', signUpTitleCloud: 'Create a cloud account', logInTitleCloud: 'Log in to your cloud account',
+    cloudStorageNote: 'This browser will not keep you signed in after you close the page. The account stays in the cloud — sign in again here or on another device.',
     drawOfferThem: 'Your opponent offers a draw.', drawOfferYou: 'Draw offer sent.', drawDeclinedYou: 'Draw offer declined.',
     rematchWaiting: 'Rematch requested — waiting for your opponent.', opponent: 'Opponent', illegalOnline: 'Illegal move rejected.', moveRejected: 'Move was not accepted.', youFlagged: 'You ran out of time.',
     errConfirmEmail: 'The server still requires email confirmation. Turn that off in the Supabase Auth settings.', errInvite: 'That friend link is not valid.',
@@ -234,7 +237,9 @@ const I18N = {
     haveAccount: 'حساب دارید؟ وارد شوید',
     continueGuest: 'ادامه به\u200cعنوان مهمان',
     deviceOnly: 'حساب\u200cها فقط در همین مرورگرِ همین دستگاه ذخیره می\u200cشوند و سروری وجود ندارد. برای انتقال حساب به دستگاه دیگر از «خروجی» استفاده کنید.',
-    storageWarn: 'ذخیره\u200cسازی در این نمای مرورگر مسدود است؛ با بستن صفحه، حساب\u200cها و پیشرفت از بین می\u200cروند.',
+    storageWarn: 'این مرورگر ذخیرهٔ سایت را رد کرد ({name}). حسابی که فقط در همین زبانه باشد با بستن صفحه از بین می‌رود.',
+    storageQuota: 'این مرورگر به‌خاطر ظرفیت، دادهٔ بیشتری ذخیره نکرد ({name}). حسابی که فقط در همین زبانه باشد ممکن است با بستن صفحه از بین برود.',
+    storageError: 'ذخیرهٔ سایت خطا داد ({name}). حسابی که فقط در همین زبانه باشد ممکن است با بستن صفحه از بین برود.',
     guestName: 'مهمان',
     guestBadge: 'مهمان · وارد نشده',
     guestRowSub: 'بازی بدون حساب',
@@ -344,6 +349,7 @@ const I18N = {
     cloudRetry: 'تلاش دوباره برای اتصال',
     cloudKeepLocal: 'پایگاه ابری وصل شد. حسابی که روی این دستگاه ساخته‌اید سر جایش می‌ماند و جایگزین نمی‌شود. برای حساب ابری، خارج شوید و دوباره وارد شوید.',
     cloudAccounts: 'این حساب در پایگاه ابری ذخیره شده و روی دستگاه‌های دیگر هم قابل استفاده است.', signUpTitleCloud: 'ساخت حساب ابری', logInTitleCloud: 'ورود به حساب ابری',
+    cloudStorageNote: 'این مرورگر بعد از بستن صفحه شما را وارد نگه نمی‌دارد. حساب در پایگاه ابری می‌ماند؛ اینجا یا روی دستگاه دیگر دوباره وارد شوید.',
     drawOfferThem: 'حریف پیشنهاد تساوی داده است.', drawOfferYou: 'پیشنهاد تساوی فرستاده شد.', drawDeclinedYou: 'پیشنهاد تساوی رد شد.',
     rematchWaiting: 'درخواست بازی دوباره — منتظر حریف.', opponent: 'حریف', illegalOnline: 'حرکت غیرمجاز رد شد.', moveRejected: 'حرکت پذیرفته نشد.', youFlagged: 'زمان شما تمام شد.',
     errConfirmEmail: 'سرور هنوز تأیید ایمیل می‌خواهد. آن را در تنظیمات Auth سوپابیس خاموش کنید.', errInvite: 'این لینک دوست معتبر نیست.',
@@ -436,12 +442,66 @@ function badgeSVG(cls) {
 
 /* ---- 03_store_sound.js ---- */
 /* ============================ 3. STORAGE / PROFILE / ELO ============================ */
-/** localStorage that never throws: sandboxed/private webviews may block it, so fall back to memory for the session. */
+/** localStorage that never throws. A failure here must not stop the cloud backend.
+    Quota, a SecurityError, and a missing object are different: the UI names which one happened.
+    A memory-only boot fallback is not "storage blocked". */
+function classifyStorage(getStore) {
+  let store;
+  try { store = getStore(); } catch (e) {
+    return { ok: false, reason: 'access', name: (e && e.name) || 'Error', message: (e && e.message) || String(e), store: null };
+  }
+  if (!store || typeof store.getItem !== 'function' || typeof store.setItem !== 'function') {
+    return { ok: false, reason: 'missing', name: 'TypeError', message: 'no storage', store: null };
+  }
+  const key = 'cm.storage.probe';
+  let prev = null;
+  try { prev = store.getItem(key); }
+  catch (e) { return { ok: false, reason: 'access', name: (e && e.name) || 'Error', message: (e && e.message) || 'getItem', store: null }; }
+  try {
+    store.setItem(key, '1');
+    const got = store.getItem(key);
+    try { if (prev == null) store.removeItem(key); else store.setItem(key, prev); } catch (_) { }
+    if (got !== '1') return { ok: false, reason: 'readback', name: 'Error', message: 'setItem did not round-trip', store: null };
+    return { ok: true, reason: 'ok', name: '', message: '', store };
+  } catch (e) {
+    const name = (e && e.name) || 'Error';
+    const message = (e && e.message) || String(e);
+    try { if (prev == null) store.removeItem(key); else store.setItem(key, prev); } catch (_) { }
+    if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota/i.test(name + ' ' + message)) {
+      return { ok: false, reason: 'quota', name, message, store };
+    }
+    if (name === 'SecurityError') return { ok: false, reason: 'blocked', name, message, store: null };
+    return { ok: false, reason: 'error', name, message, store: null };
+  }
+}
+function applyStorageWarning() {
+  const st = window.__cmStorageStatus || { ok: true, reason: 'ok', name: '', message: '' };
+  const cloud = typeof Backend !== 'undefined' && Backend.capabilities && Backend.capabilities.cloud;
+  const key = st.ok ? null : st.reason === 'quota' ? 'storageQuota' : (st.reason === 'blocked' || st.reason === 'access' || st.reason === 'missing') ? 'storageWarn' : 'storageError';
+  const diag = st.ok ? '' : ['storage-' + st.reason, st.name, st.message].filter(Boolean).join(' · ');
+  for (const id of ['au-warn', 'ac-warn', 'pf-warn']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.classList.toggle('hidden', !key || !!cloud);
+    const span = el.querySelector('[data-i18n]'); if (span && key) span.textContent = t(key, { name: st.name || st.reason });
+    let line = el.querySelector('.cloud-diag');
+    if (!line) { line = document.createElement('div'); line.className = 'cloud-diag'; el.appendChild(line); }
+    line.textContent = (!key || cloud) ? '' : diag;
+  }
+  for (const id of ['au-cloud-store', 'ac-cloud-store', 'pf-cloud-store']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.classList.toggle('hidden', !(cloud && key));
+    let line = el.querySelector('.cloud-diag');
+    if (!line) { line = document.createElement('div'); line.className = 'cloud-diag'; el.appendChild(line); }
+    line.textContent = (cloud && key) ? diag : '';
+  }
+}
 const SafeStorage = (() => {
-  const mem = new Map(); let ls = null;
-  try { const s = window.localStorage; const k = '__cm_probe__'; s.setItem(k, '1'); s.removeItem(k); ls = s; } catch (_) { ls = null; }
+  const mem = new Map();
+  const found = classifyStorage(() => window.localStorage);
+  try { window.__cmStorageStatus = { ok: found.ok, reason: found.reason, name: found.name, message: found.message }; } catch (_) { }
+  const ls = found.ok ? found.store : (found.reason === 'quota' ? found.store : null);
   return {
-    get persistent() { return !!ls; },
+    get persistent() { return !!found.ok; },
     getItem(k) { if (ls) { try { return ls.getItem(k); } catch (_) { } } return mem.has(k) ? mem.get(k) : null; },
     setItem(k, v) { mem.set(k, String(v)); if (ls) { try { ls.setItem(k, String(v)); } catch (_) { } } },
     removeItem(k) { mem.delete(k); if (ls) { try { ls.removeItem(k); } catch (_) { } } }
@@ -912,7 +972,12 @@ function makeLocalBackend(accounts, storage = SafeStorage) {
 }
 let Backend = makeLocalBackend(Accounts, SafeStorage);
 /** Boot fallback: guest session on memory-only storage (used if the real backend hangs or throws during start-up). */
-function useMemoryBackend() { const st = makeMemoryStorage(); Backend = makeLocalBackend(makeAccounts(st), st); return Backend; }
+function useMemoryBackend() {
+  // A cloud session already adopted must survive a late boot fallback. Replacing Backend here
+  // is what made a slow probe look like "storage blocked" and "no server".
+  if (typeof Backend !== 'undefined' && Backend.kind === 'supabase' && Backend.capabilities && Backend.capabilities.cloud) return Backend;
+  const st = makeMemoryStorage(); Backend = makeLocalBackend(makeAccounts(st), st); return Backend;
+}
 
 /* ---- 03d_cloud.js ---- */
 /* ============================ 3d. CLOUD BACKEND (Supabase) + LOCAL FALLBACK ============================
@@ -928,12 +993,32 @@ function cloudCfg() {
 function cloudEmail(username) {
   return 'cm.' + String(username || '').trim().toLowerCase() + '@' + cloudCfg().domain;
 }
+/** Login token. Memory is the source of truth so a blocked localStorage/sessionStorage cannot drop the cloud session. */
+let memoryCloudSession = null;
+function readStore(getStore) {
+  try {
+    const s = getStore(); if (!s) return null;
+    const raw = s.getItem(CLOUD_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) { return null; }
+}
+function writeStore(getStore, value) {
+  try {
+    const s = getStore(); if (!s) return;
+    if (!value) s.removeItem(CLOUD_SESSION_KEY);
+    else s.setItem(CLOUD_SESSION_KEY, JSON.stringify(value));
+  } catch (_) { }
+}
 function readCloudSession() {
-  try { const raw = SafeStorage.getItem(CLOUD_SESSION_KEY); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+  if (memoryCloudSession && memoryCloudSession.access_token) return memoryCloudSession;
+  const saved = readStore(() => window.localStorage) || readStore(() => window.sessionStorage);
+  if (saved && saved.access_token) memoryCloudSession = saved;
+  return memoryCloudSession;
 }
 function writeCloudSession(s) {
-  if (!s) SafeStorage.removeItem(CLOUD_SESSION_KEY);
-  else SafeStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(s));
+  memoryCloudSession = s && s.access_token ? s : null;
+  writeStore(() => window.localStorage, memoryCloudSession);
+  writeStore(() => window.sessionStorage, memoryCloudSession);
 }
 
 function makeCloudApi(cfg) {
@@ -1280,16 +1365,36 @@ function paintCloudBanner() {
   const btn = document.getElementById('cloud-retry');
   const d = window.__cmCloudDiag || {};
   b.classList.toggle('hidden', !kind);
+  const key = !kind ? null : kind === 'unconfigured' ? 'cloudOff' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
+  const line = [d.code, d.detail, d.ms != null ? d.ms + ' ms' : ''].filter(Boolean).join(' · ');
   if (!kind) {
     if (text) text.textContent = '';
     if (diag) diag.textContent = '';
     if (btn) btn.classList.add('hidden');
-    return;
+  } else {
+    if (text) text.textContent = t(key, { status: d.status || '?' });
+    if (diag) diag.textContent = line;
+    if (btn) { btn.textContent = t('cloudRetry'); btn.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
   }
-  const key = kind === 'unconfigured' ? 'cloudOff' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
-  if (text) text.textContent = t(key, { status: d.status || '?' });
-  if (diag) diag.textContent = [d.code, d.detail, d.ms != null ? d.ms + ' ms' : ''].filter(Boolean).join(' · ');
-  if (btn) { btn.textContent = t('cloudRetry'); btn.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
+  document.querySelectorAll('.cloud-modal-box').forEach(box => {
+    box.classList.toggle('hidden', !kind);
+    if (!kind) return;
+    const mt = box.querySelector('.cloud-modal-text');
+    const md = box.querySelector('.cloud-diag');
+    const mb = box.querySelector('.cloud-retry-btn');
+    if (mt) mt.textContent = t(key, { status: d.status || '?' });
+    if (md) md.textContent = line;
+    if (mb) { mb.textContent = t('cloudRetry'); mb.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
+  });
+  const cloudOn = typeof Backend !== 'undefined' && Backend.capabilities && Backend.capabilities.cloud;
+  document.querySelectorAll('[data-i18n="deviceOnly"]').forEach(el => { el.textContent = t(cloudOn ? 'cloudAccounts' : 'deviceOnly'); });
+  const title = document.getElementById('au-title');
+  const signupOn = document.getElementById('au-signup') && !document.getElementById('au-signup').classList.contains('hidden');
+  const loginOn = document.getElementById('au-login') && !document.getElementById('au-login').classList.contains('hidden');
+  if (title && cloudOn && signupOn) title.textContent = t('signUpTitleCloud');
+  else if (title && cloudOn && loginOn) title.textContent = t('logInTitleCloud');
+  if (cloudOn && typeof App !== 'undefined' && App.renderAccountUI && typeof Store !== 'undefined' && Store.data) { try { App.renderAccountUI(); } catch (_) { } }
+  try { applyStorageWarning(); } catch (_) { }
 }
 window.__cmPaintCloudBanner = paintCloudBanner;
 
@@ -3255,7 +3360,7 @@ Object.assign(App, {
     $('acct-sub').textContent = u ? '@' + u.username : t('guestBadge');
     $('tb-acct-av').textContent = this.avatarGlyph(Store.data.avatar);
     $('acct-chip').classList.toggle('guest', !u);
-    for (const id of ['au-warn', 'ac-warn', 'pf-warn']) $(id).classList.toggle('hidden', !(Backend.capabilities && Backend.capabilities.persistent === false));
+    try { applyStorageWarning(); } catch (_) { }
   },
   renderAvatarGrid(el, sel) { el.innerHTML = AVATARS.map((a, i) => `<button type="button" class="av-opt${i === sel ? ' sel' : ''}" data-av="${i}" aria-label="avatar ${i + 1}">${a}</button>`).join(''); },
 
@@ -3762,6 +3867,7 @@ const Online = {
       _i18n();
       const cloud = Backend.capabilities && Backend.capabilities.cloud;
       document.querySelectorAll('[data-i18n="deviceOnly"]').forEach(el => { el.textContent = t(cloud ? 'cloudAccounts' : 'deviceOnly'); });
+      try { applyStorageWarning(); } catch (_) { }
       Online.paint();
     };
     const _auth = App.setAuthTab.bind(App);
@@ -3779,8 +3885,10 @@ const Online = {
     on('online-draw-no', () => Online.respondDraw(false));
     on('home-online', () => { Store.data.setup.mode = 'online'; Store.save(); App.renderSetup(); App.showSetup(); });
     window.addEventListener('chessmaster:ready', () => Online.onReady());
-    const retry = document.getElementById('cloud-retry');
-    if (retry) retry.addEventListener('click', () => { if (typeof window.__cmCloudRetry === 'function') window.__cmCloudRetry(); });
+    document.addEventListener('click', e => {
+      const hit = e.target && e.target.closest && e.target.closest('#cloud-retry, .cloud-retry-btn');
+      if (hit && typeof window.__cmCloudRetry === 'function') window.__cmCloudRetry();
+    });
     Online.paint();
   },
   paint() {

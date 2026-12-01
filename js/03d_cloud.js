@@ -11,12 +11,32 @@ function cloudCfg() {
 function cloudEmail(username) {
   return 'cm.' + String(username || '').trim().toLowerCase() + '@' + cloudCfg().domain;
 }
+/** Login token. Memory is the source of truth so a blocked localStorage/sessionStorage cannot drop the cloud session. */
+let memoryCloudSession = null;
+function readStore(getStore) {
+  try {
+    const s = getStore(); if (!s) return null;
+    const raw = s.getItem(CLOUD_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) { return null; }
+}
+function writeStore(getStore, value) {
+  try {
+    const s = getStore(); if (!s) return;
+    if (!value) s.removeItem(CLOUD_SESSION_KEY);
+    else s.setItem(CLOUD_SESSION_KEY, JSON.stringify(value));
+  } catch (_) { }
+}
 function readCloudSession() {
-  try { const raw = SafeStorage.getItem(CLOUD_SESSION_KEY); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+  if (memoryCloudSession && memoryCloudSession.access_token) return memoryCloudSession;
+  const saved = readStore(() => window.localStorage) || readStore(() => window.sessionStorage);
+  if (saved && saved.access_token) memoryCloudSession = saved;
+  return memoryCloudSession;
 }
 function writeCloudSession(s) {
-  if (!s) SafeStorage.removeItem(CLOUD_SESSION_KEY);
-  else SafeStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(s));
+  memoryCloudSession = s && s.access_token ? s : null;
+  writeStore(() => window.localStorage, memoryCloudSession);
+  writeStore(() => window.sessionStorage, memoryCloudSession);
 }
 
 function makeCloudApi(cfg) {
@@ -363,16 +383,36 @@ function paintCloudBanner() {
   const btn = document.getElementById('cloud-retry');
   const d = window.__cmCloudDiag || {};
   b.classList.toggle('hidden', !kind);
+  const key = !kind ? null : kind === 'unconfigured' ? 'cloudOff' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
+  const line = [d.code, d.detail, d.ms != null ? d.ms + ' ms' : ''].filter(Boolean).join(' · ');
   if (!kind) {
     if (text) text.textContent = '';
     if (diag) diag.textContent = '';
     if (btn) btn.classList.add('hidden');
-    return;
+  } else {
+    if (text) text.textContent = t(key, { status: d.status || '?' });
+    if (diag) diag.textContent = line;
+    if (btn) { btn.textContent = t('cloudRetry'); btn.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
   }
-  const key = kind === 'unconfigured' ? 'cloudOff' : kind === 'timeout' ? 'cloudTimeout' : kind === 'network' ? 'cloudNetwork' : kind === 'http' ? 'cloudHttp' : kind === 'cloudKeepLocal' ? 'cloudKeepLocal' : 'cloudDown';
-  if (text) text.textContent = t(key, { status: d.status || '?' });
-  if (diag) diag.textContent = [d.code, d.detail, d.ms != null ? d.ms + ' ms' : ''].filter(Boolean).join(' · ');
-  if (btn) { btn.textContent = t('cloudRetry'); btn.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
+  document.querySelectorAll('.cloud-modal-box').forEach(box => {
+    box.classList.toggle('hidden', !kind);
+    if (!kind) return;
+    const mt = box.querySelector('.cloud-modal-text');
+    const md = box.querySelector('.cloud-diag');
+    const mb = box.querySelector('.cloud-retry-btn');
+    if (mt) mt.textContent = t(key, { status: d.status || '?' });
+    if (md) md.textContent = line;
+    if (mb) { mb.textContent = t('cloudRetry'); mb.classList.toggle('hidden', kind === 'unconfigured' || kind === 'cloudKeepLocal'); }
+  });
+  const cloudOn = typeof Backend !== 'undefined' && Backend.capabilities && Backend.capabilities.cloud;
+  document.querySelectorAll('[data-i18n="deviceOnly"]').forEach(el => { el.textContent = t(cloudOn ? 'cloudAccounts' : 'deviceOnly'); });
+  const title = document.getElementById('au-title');
+  const signupOn = document.getElementById('au-signup') && !document.getElementById('au-signup').classList.contains('hidden');
+  const loginOn = document.getElementById('au-login') && !document.getElementById('au-login').classList.contains('hidden');
+  if (title && cloudOn && signupOn) title.textContent = t('signUpTitleCloud');
+  else if (title && cloudOn && loginOn) title.textContent = t('logInTitleCloud');
+  if (cloudOn && typeof App !== 'undefined' && App.renderAccountUI && typeof Store !== 'undefined' && Store.data) { try { App.renderAccountUI(); } catch (_) { } }
+  try { applyStorageWarning(); } catch (_) { }
 }
 window.__cmPaintCloudBanner = paintCloudBanner;
 

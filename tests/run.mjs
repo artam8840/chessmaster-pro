@@ -30,6 +30,13 @@ function ignoreConsole(text) {
 
 async function boot(browser, opts = {}) {
   const ctx = await browser.newContext(opts.mobile ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } });
+  if (opts.storage === 'deny') await ctx.addInitScript(() => {
+    const deny = function () { throw new DOMException('denied', 'SecurityError'); };
+    Storage.prototype.getItem = deny; Storage.prototype.setItem = deny; Storage.prototype.removeItem = deny; Storage.prototype.clear = deny;
+  });
+  if (opts.storage === 'quota') await ctx.addInitScript(() => {
+    Storage.prototype.setItem = function () { throw new DOMException('quota', 'QuotaExceededError'); };
+  });
   if (opts.config) await ctx.addInitScript(cfg => { window.CHESSMASTER_CONFIG = cfg; }, opts.config);
   const errors = [];
   const page = await ctx.newPage();
@@ -44,6 +51,8 @@ async function run(browser) {
   // ---- unconfigured cloud falls back, banner visible, self-test, stage 1-3 smoke ----
   let { ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } });
   ok('boots ready', await page.evaluate(() => window.ChessMasterReady === true));
+  ok('working storage is not called blocked', await page.evaluate(() => window.__cmStorageStatus.ok === true && document.getElementById('ac-warn').classList.contains('hidden')));
+  ok('scripts carry a version query', /js\/bundle\.js\?v=/.test(await page.content()) && /config\.js\?v=/.test(await page.content()));
   ok('banner when cloud is not configured', await page.locator('#cloud-banner:not(.hidden)').count() === 1);
   ok('backend stays local', await page.evaluate(() => Backend.kind === 'local' && !Backend.capabilities.cloud));
   const self = await page.evaluate(() => window.runChessSelfTest({ quiet: true }));
@@ -72,6 +81,9 @@ async function run(browser) {
   const downText = await page.locator('#cloud-banner').innerText();
   ok('unreachable banner names the error', /probe-TypeError|probe-timeout|Failed to fetch|Load failed|خطای شبکه|زمان اتصال/.test(downText), downText.replace(/\s+/g, ' ').slice(0, 180));
   ok('retry button on the banner', await page.locator('#cloud-retry:not(.hidden)').count() === 1);
+  ok('accounts modal shows the probe reason', /probe-TypeError|probe-timeout/.test(await page.locator('#ac-cloud-box').innerText()));
+  ok('retry button inside the accounts modal', await page.locator('#ac-cloud-box .cloud-retry-btn:not(.hidden)').count() === 1);
+  ok('a failed probe does not invent a storage block', await page.evaluate(() => window.__cmStorageStatus.ok === true && document.getElementById('ac-warn').classList.contains('hidden')));
   await ctx.close();
 
   // ---- a probe slower than the old 1s budget still ends in cloud mode ----
@@ -90,6 +102,50 @@ async function run(browser) {
   await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ down: false }) });
   await page.waitForFunction(() => Backend.kind === 'supabase' && !!Backend.api, null, { timeout: 20000 });
   ok('background retry adopts cloud', await page.evaluate(() => Backend.kind === 'supabase' && window.__cmCloudBanner == null));
+  await ctx.close();
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) });
+
+  // A probe slower than the old 3s safety net must still adopt cloud. That net used to
+  // swap in a memory backend and the UI called it "storage blocked".
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ delay: 4000, down: false }) });
+  ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false } }));
+  ok('probe past 3s stays on cloud', await page.evaluate(() => Backend.kind === 'supabase' && Backend.capabilities.cloud && window.__cmStorageStatus.ok === true && document.getElementById('ac-warn').classList.contains('hidden')));
+  const cloudNote = await page.locator('#modal-accounts [data-i18n="deviceOnly"]').innerText();
+  ok('accounts modal uses the cloud text', /cloud database|پایگاه ابری/.test(cloudNote) && !/there is no server|سروری وجود ندارد/.test(cloudNote), cloudNote.slice(0, 140));
+  await ctx.close();
+  await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) });
+
+  const cloudCfg = { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false };
+  ({ ctx, page, errors } = await boot(browser, { storage: 'deny', config: cloudCfg }));
+  const denied = await page.evaluate(() => window.__cmStorageStatus);
+  ok('SecurityError is named, not a generic block flag', denied && denied.ok === false && denied.reason === 'access' && denied.name === 'SecurityError', JSON.stringify(denied));
+  ok('denied storage still selects cloud', await page.evaluate(() => Backend.kind === 'supabase' && !!Backend.api));
+  const deniedNote = await page.locator('#modal-accounts [data-i18n="deviceOnly"]').innerText();
+  ok('denied storage still says the account is in the cloud', /cloud database|پایگاه ابری/.test(deniedNote), deniedNote.slice(0, 140));
+  ok('denied storage hides the lost-accounts warning while cloud is on', await page.locator('#ac-warn.hidden').count() === 1);
+  const storeLine = await page.locator('#ac-cloud-store').innerText();
+  ok('denied storage shows the error name', /SecurityError/.test(storeLine) && /storage-access/.test(storeLine), storeLine.replace(/\s+/g, ' ').slice(0, 180));
+  const deniedName = 'st' + Math.floor(Math.random() * 1e6);
+  const deniedUp = await page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 1, lang: 'en' }), deniedName);
+  ok('signup with storage denied', deniedUp && deniedUp.ok, JSON.stringify(deniedUp));
+  await page.evaluate(() => Backend.logOut());
+  const deniedIn = await page.evaluate(async n => Backend.logIn(n, 'secret12'), deniedName);
+  ok('login with storage denied uses the server', deniedIn && deniedIn.ok, JSON.stringify(deniedIn));
+  await ctx.close();
+  const persisted = await boot(browser, { config: cloudCfg });
+  const fromDisk = await persisted.page.evaluate(async n => Backend.logIn(n, 'secret12'), deniedName);
+  ok('denied-storage account persisted on the server', fromDisk && fromDisk.ok, JSON.stringify(fromDisk));
+  await persisted.ctx.close();
+
+  ({ ctx, page, errors } = await boot(browser, { storage: 'quota', config: cloudCfg }));
+  const quota = await page.evaluate(() => window.__cmStorageStatus);
+  ok('quota is not reported as blocked storage', quota && quota.reason === 'quota' && quota.name === 'QuotaExceededError', JSON.stringify(quota));
+  ok('quota still selects cloud', await page.evaluate(() => Backend.kind === 'supabase' && !!Backend.api));
+  const quotaText = await page.locator('#ac-cloud-store').innerText();
+  ok('quota warning names QuotaExceededError', /QuotaExceededError/.test(quotaText) && /storage-quota/.test(quotaText) && !/refused site storage|ذخیرهٔ سایت را رد کرد/.test(quotaText), quotaText.replace(/\s+/g, ' ').slice(0, 180));
+  const quotaName = 'sq' + Math.floor(Math.random() * 1e6);
+  const quotaUp = await page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 1, lang: 'en' }), quotaName);
+  ok('signup with a quota error', quotaUp && quotaUp.ok, JSON.stringify(quotaUp));
   await ctx.close();
   await fetch(MOCK + '/__mock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reset: true }) });
 

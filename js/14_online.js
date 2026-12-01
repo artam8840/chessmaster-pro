@@ -78,6 +78,7 @@ const Online = {
       _i18n();
       const cloud = Backend.capabilities && Backend.capabilities.cloud;
       document.querySelectorAll('[data-i18n="deviceOnly"]').forEach(el => { el.textContent = t(cloud ? 'cloudAccounts' : 'deviceOnly'); });
+      try { applyStorageWarning(); } catch (_) { }
       Online.paint();
     };
     const _auth = App.setAuthTab.bind(App);
@@ -95,8 +96,10 @@ const Online = {
     on('online-draw-no', () => Online.respondDraw(false));
     on('home-online', () => { Store.data.setup.mode = 'online'; Store.save(); App.renderSetup(); App.showSetup(); });
     window.addEventListener('chessmaster:ready', () => Online.onReady());
-    const retry = document.getElementById('cloud-retry');
-    if (retry) retry.addEventListener('click', () => { if (typeof window.__cmCloudRetry === 'function') window.__cmCloudRetry(); });
+    document.addEventListener('click', e => {
+      const hit = e.target && e.target.closest && e.target.closest('#cloud-retry, .cloud-retry-btn');
+      if (hit && typeof window.__cmCloudRetry === 'function') window.__cmCloudRetry();
+    });
     Online.paint();
   },
   paint() {

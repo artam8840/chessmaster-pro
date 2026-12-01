@@ -30,7 +30,10 @@
   window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; add('Unhandled promise rejection: ' + ((r && r.message) || r)); });
   setTimeout(function () {
     if (window.ChessMasterReady) return;
-    if (typeof window.__cmForceBoot === 'function') { try { window.__cmForceBoot('safety net 3000 ms'); } catch (e) { add(e && e.message); } }
-    if (!window.ChessMasterReady) show('Not ready after 3 s');
+    // The bundle's own watchdog (BOOT_WATCHDOG_MS) covers a slow health probe.
+    // Forcing a memory-only guest here used to fire at 3s, before the 6s probe
+    // finished, which dropped the cloud backend and looked like blocked storage.
+    if (typeof window.__cmForceBoot === 'function') return;
+    show('Not ready after 3 s');
   }, 3000);
 })();
