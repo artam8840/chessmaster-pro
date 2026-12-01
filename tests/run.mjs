@@ -51,7 +51,7 @@ async function boot(browser, opts = {}) {
 async function run(browser) {
   if (browserName === 'chromium') {
     const sql = readFileSync(new URL('../supabase/migrations/2026-12-01-glicko2.sql', import.meta.url), 'utf8');
-    ok('anon cannot write server ratings', /enable row level security/i.test(sql) && /player_ratings_read/.test(sql) && !/player_ratings for insert/i.test(sql) && /revoke all on function public\.cm_glicko_update/i.test(sql));
+    ok('anon cannot write server ratings', /enable row level security/i.test(sql) && /player_ratings_read/.test(sql) && !/player_ratings for insert/i.test(sql) && /revoke all on function public\.cm_glicko_update/i.test(sql) && /grant select on public\.player_ratings, public\.rating_history to anon, authenticated/i.test(sql) && !/grant\s+(insert|update|delete|all)\s+on\s+public\.player_ratings/i.test(sql) && !/grant execute on function public\.cm_glicko_update/i.test(sql));
   }
   // ---- unconfigured cloud falls back, banner visible, self-test, stage 1-3 smoke ----
   let { ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } });
@@ -150,6 +150,24 @@ async function run(browser) {
   const profileFit = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   ok('profile fits the viewport', profileFit);
   ok('no console errors on the profile', errors.filter(e => !/Failed to load resource/i.test(e)).length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+
+  ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: MOCK, SUPABASE_ANON_KEY: 'test-anon-key', REALTIME: false } }));
+  await page.route('**/rest/v1/player_ratings*', route => route.fulfill({
+    status: 401,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: '42501', message: 'permission denied for table player_ratings' })
+  }));
+  await page.evaluate(async n => Backend.signUp({ username: n, password: 'secret12', confirm: 'secret12', displayName: n, avatar: 1, lang: 'fa' }), 'rt' + Math.floor(Math.random() * 1e6));
+  const ratingDenied = page.waitForResponse(r => r.url().includes('/rest/v1/player_ratings'));
+  await page.evaluate(() => App.show('profile'));
+  const deniedRes = await ratingDenied;
+  await page.waitForTimeout(150);
+  const afterDeny = await page.evaluate(() => ({
+    text: document.getElementById('pf-stats').innerText,
+    hidden: document.getElementById('pf-rating-note').classList.contains('hidden')
+  }));
+  ok('a 42501 rating read keeps the local ratings', deniedRes.status() === 401 && /1500/.test(afterDeny.text) && afterDeny.hidden && !errors.some(e => e.startsWith('pageerror')), afterDeny.text.replace(/\s+/g, ' ').slice(0, 160));
   await ctx.close();
 
   // ---- lichess puzzle chunks ----
