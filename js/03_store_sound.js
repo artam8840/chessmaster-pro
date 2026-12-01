@@ -1,0 +1,138 @@
+/* ============================ 3. STORAGE / PROFILE / ELO ============================ */
+/** localStorage that never throws: sandboxed/private webviews may block it, so fall back to memory for the session. */
+const SafeStorage = (() => {
+  const mem = new Map(); let ls = null;
+  try { const s = window.localStorage; const k = '__cm_probe__'; s.setItem(k, '1'); s.removeItem(k); ls = s; } catch (_) { ls = null; }
+  return {
+    get persistent() { return !!ls; },
+    getItem(k) { if (ls) { try { return ls.getItem(k); } catch (_) { } } return mem.has(k) ? mem.get(k) : null; },
+    setItem(k, v) { mem.set(k, String(v)); if (ls) { try { ls.setItem(k, String(v)); } catch (_) { } } },
+    removeItem(k) { mem.delete(k); if (ls) { try { ls.removeItem(k); } catch (_) { } } }
+  };
+})();
+/** A plain in-memory storage (same API as SafeStorage); used when real storage hangs or is unusable at boot. */
+const makeMemoryStorage = () => { const m = new Map(); return { persistent: false, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; };
+/** In-memory copy of the active user's (or guest's) data; persisted through the `Backend` adapter. */
+const Store = {
+  data: null,
+  defaults() {
+    const r = () => ({ elo: 800, peak: 800, games: 0, wins: 0, delta: 0, history: [800] });
+    return {
+      name: '', avatar: 0,
+      ratings: { bullet: r(), blitz: r(), rapid: r(), puzzles: Object.assign(r(), { elo: 1200, peak: 1200, history: [1200] }) },
+      puzzle: { solved: [], streak: 0, bestStreak: 0, attempts: 0 },
+      recent: [],
+      settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa' },
+      setup: { mode: 'ai', bot: 'kian', color: 'r', tc: '600,0', rated: true, autoFlip: false }
+    };
+  },
+  /** Deep-merge defaults into (possibly partial / old / imported) data and coerce types, so every key always exists. */
+  normalize(d) {
+    const def = this.defaults();
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return def;
+    const merge = (a, b) => { for (const k in b) { if (a[k] === undefined || a[k] === null || typeof a[k] !== typeof b[k] || Array.isArray(a[k]) !== Array.isArray(b[k])) a[k] = b[k]; else if (typeof b[k] === 'object' && !Array.isArray(b[k])) merge(a[k], b[k]); } return a; };
+    const out = merge(d, def);
+    out.name = String(out.name || '').slice(0, 24); out.avatar = Math.abs(parseInt(out.avatar, 10) || 0);
+    if (!Array.isArray(out.recent)) out.recent = []; out.recent = out.recent.slice(0, 30);
+    out.puzzle.solved = [...new Set(out.puzzle.solved.map(String))];
+    return out;
+  },
+  /** Active namespace owner: user id, or null for the guest. Data is fetched by the caller through `Backend`. */
+  owner: null,
+  load(data, owner = null) { this.owner = owner || null; this.data = this.normalize(data); return this.data; },
+  /** Persist through the storage adapter (local: synchronous write; cloud: async upsert). Errors never break play. */
+  save() {
+    if (!this.data || typeof Backend === 'undefined') return;
+    try { const p = Backend.saveUserData(this.owner, this.data); if (p && p.catch) p.catch(e => console.info('[store] save deferred:', e && e.message)); } catch (_) { }
+  },
+  /** Reset ratings/progress of the active namespace only; keeps name, avatar and language. */
+  reset() { const keep = { lang: this.data.settings.lang, name: this.data.name, avatar: this.data.avatar }; this.data = this.defaults(); this.data.settings.lang = keep.lang; this.data.name = keep.name; this.data.avatar = keep.avatar; this.save(); }
+};
+function eloUpdate(cat, oppElo, score) {
+  const r = Store.data.ratings[cat];
+  const K = r.games < 20 ? 40 : r.elo >= 2000 ? 16 : 24;
+  const exp = 1 / (1 + Math.pow(10, (oppElo - r.elo) / 400));
+  let delta = Math.round(K * (score - exp));
+  if (score === 1 && delta < 1) delta = 1;
+  if (score === 0 && delta > -1) delta = -1;
+  const old = r.elo;
+  r.elo = Math.max(100, r.elo + delta); r.peak = Math.max(r.peak, r.elo); r.delta = r.elo - old; r.games++;
+  if (score === 1) r.wins++;
+  r.history.push(r.elo); if (r.history.length > 60) r.history.shift();
+  Store.save();
+  return { old, now: r.elo, delta: r.delta };
+}
+function leagueOf(peak) {
+  const L = [[2200, '👑', 'Legend', 'افسانه', '#f7c631'], [1850, '💎', 'Master', 'استاد', '#a68cf2'], [1500, '🔷', 'Crystal', 'کریستال', '#5d9be0'],
+    [1200, '🥇', 'Gold', 'طلایی', '#f0b429'], [950, '🥈', 'Silver', 'نقره‌ای', '#cbd5e1'], [700, '🥉', 'Bronze', 'برنز', '#d08a3a'], [0, '🪵', 'Wood', 'چوبی', '#a8a29e']];
+  const x = L.find(l => peak >= l[0]); return { label: `${x[1]} ${LANG === 'fa' ? x[3] : x[2]}`, col: x[4] };
+}
+
+/* ============================ 4. SOUND (Web Audio synthesis, no audio files) ============================ */
+const Sound = {
+  ctx: null, master: null, noiseBuf: null,
+  get enabled() { return !!(Store.data && Store.data.settings.sound); },
+  unlock() {
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0.7; this.master.connect(this.ctx.destination);
+        const len = Math.floor(this.ctx.sampleRate * 0.25); this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const ch = this.noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      }
+      this.resume();
+    } catch (_) { this.ctx = null; this.master = null; this.noiseBuf = null; }
+  },
+  resume() {
+    try { if (this.ctx && this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => { }); } } catch (_) { }
+  },
+  // wooden "knock": band-passed noise burst + short low sine body
+  knock(t, { freq = 1700, q = 1.4, gain = 0.9, dur = 0.07, body = 150, bodyGain = 0.5 } = {}) {
+    const c = this.ctx;
+    const src = c.createBufferSource(); src.buffer = this.noiseBuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+    const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.master); src.start(t); src.stop(t + dur + 0.02);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(body, t); o.frequency.exponentialRampToValueAtTime(body * 0.55, t + dur);
+    const og = c.createGain(); og.gain.setValueAtTime(bodyGain, t); og.gain.exponentialRampToValueAtTime(0.001, t + dur * 1.2);
+    o.connect(og); og.connect(this.master); o.start(t); o.stop(t + dur * 1.3);
+  },
+  tone(t, f, dur, { type = 'sine', gain = 0.25, attack = 0.005 } = {}) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  play(type) {
+    if (!this.enabled) return;
+    if (!this.ctx) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; this.unlock(); }
+    else this.resume();
+    if (!this.ctx || !this.noiseBuf) return;
+    const t = this.ctx.currentTime + 0.005;
+    try {
+      switch (type) {
+        case 'move': this.knock(t); break;
+        case 'capture': this.knock(t, { freq: 2300, q: 0.9, gain: 1.2, dur: 0.06, body: 210, bodyGain: 0.55 }); this.knock(t + 0.035, { freq: 1300, gain: 0.7, dur: 0.07 }); break;
+        case 'castle': this.knock(t); this.knock(t + 0.11, { freq: 1500 }); break;
+        case 'check': this.knock(t, { gain: 0.7 }); this.tone(t + 0.01, 880, 0.16, { type: 'triangle', gain: 0.22 }); this.tone(t + 0.1, 698, 0.2, { type: 'triangle', gain: 0.2 }); break;
+        case 'promote': this.knock(t, { gain: 0.6 }); [523, 659, 784, 1047].forEach((f, i) => this.tone(t + 0.02 + i * 0.065, f, 0.16, { type: 'triangle', gain: 0.17 })); break;
+        case 'start': this.tone(t, 587, 0.18, { type: 'triangle', gain: 0.18 }); this.tone(t + 0.12, 880, 0.26, { type: 'triangle', gain: 0.18 }); break;
+        case 'end': [392, 494, 587].forEach(f => this.tone(t, f, 0.9, { type: 'sine', gain: 0.12, attack: 0.02 })); this.tone(t + 0.25, 784, 0.7, { type: 'sine', gain: 0.1, attack: 0.02 }); break;
+        case 'lowtime': this.tone(t, 1250, 0.05, { type: 'square', gain: 0.07 }); this.tone(t + 0.13, 1250, 0.05, { type: 'square', gain: 0.07 }); break;
+        case 'premove': this.knock(t, { freq: 2600, gain: 0.35, dur: 0.04, bodyGain: 0.1 }); break;
+        case 'illegal': this.tone(t, 180, 0.12, { type: 'square', gain: 0.06 }); break;
+        case 'correct': [659, 880].forEach((f, i) => this.tone(t + i * 0.09, f, 0.2, { type: 'triangle', gain: 0.18 })); break;
+        case 'wrong': this.tone(t, 300, 0.14, { type: 'sawtooth', gain: 0.07 }); this.tone(t + 0.12, 220, 0.2, { type: 'sawtooth', gain: 0.07 }); break;
+      }
+    } catch (_) { /* audio failures must never break gameplay */ }
+  },
+  forMove(mv, inCheck, gameOver) {
+    if (gameOver) { this.play(mv.captured ? 'capture' : 'move'); setTimeout(() => this.play('end'), 140); return; }
+    if (inCheck) this.play('check');
+    else if (mv.promotion) this.play('promote');
+    else if (mv.flags && (mv.flags.includes('k') || mv.flags.includes('q'))) this.play('castle');
+    else if (mv.captured) this.play('capture');
+    else this.play('move');
+  }
+};
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, () => Sound.unlock(), { passive: true }));

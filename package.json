@@ -1,0 +1,17 @@
+{
+  "name": "chessmaster-pro",
+  "version": "4.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:single": "node scripts/build.mjs && node scripts/build-single.mjs",
+    "start": "node scripts/build.mjs && node scripts/serve.mjs",
+    "mock": "node scripts/mock-cloud.mjs",
+    "test": "node tests/run.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "playwright": "1.49.1"
+  }
+}
