@@ -10,10 +10,11 @@
     SUPABASE_ANON_KEY: 'sb_publishable_LwH2_7i99YH0aEUHbqr3ZQ_4hJwPahx',
     EMAIL_DOMAIN: 'users.chessmaster.invalid'
   };
+  var has = function (k) { return Object.prototype.hasOwnProperty.call(preset, k); };
   window.CHESSMASTER_CONFIG = {
-    SUPABASE_URL: preset.SUPABASE_URL || file.SUPABASE_URL,
-    SUPABASE_ANON_KEY: preset.SUPABASE_ANON_KEY || file.SUPABASE_ANON_KEY,
-    EMAIL_DOMAIN: preset.EMAIL_DOMAIN || file.EMAIL_DOMAIN,
-    REALTIME: preset.REALTIME !== false
+    SUPABASE_URL: has('SUPABASE_URL') ? preset.SUPABASE_URL : file.SUPABASE_URL,
+    SUPABASE_ANON_KEY: has('SUPABASE_ANON_KEY') ? preset.SUPABASE_ANON_KEY : file.SUPABASE_ANON_KEY,
+    EMAIL_DOMAIN: has('EMAIL_DOMAIN') ? preset.EMAIL_DOMAIN : file.EMAIL_DOMAIN,
+    REALTIME: has('REALTIME') ? preset.REALTIME !== false : true
   };
 })();

@@ -42,7 +42,7 @@ async function boot(browser, opts = {}) {
 
 async function run(browser) {
   // ---- unconfigured cloud falls back, banner visible, self-test, stage 1-3 smoke ----
-  let { ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit' });
+  let { ctx, page, errors } = await boot(browser, { mobile: browserName === 'webkit', config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } });
   ok('boots ready', await page.evaluate(() => window.ChessMasterReady === true));
   ok('banner when cloud is not configured', await page.locator('#cloud-banner:not(.hidden)').count() === 1);
   ok('backend stays local', await page.evaluate(() => Backend.kind === 'local' && !Backend.capabilities.cloud));
