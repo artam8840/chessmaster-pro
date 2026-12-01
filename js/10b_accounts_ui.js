@@ -21,7 +21,7 @@ Object.assign(App, {
     $('acct-sub').textContent = u ? '@' + u.username : t('guestBadge');
     $('tb-acct-av').textContent = this.avatarGlyph(Store.data.avatar);
     $('acct-chip').classList.toggle('guest', !u);
-    for (const id of ['au-warn', 'ac-warn', 'pf-warn']) $(id).classList.toggle('hidden', !(Backend.capabilities && Backend.capabilities.persistent === false));
+    try { applyStorageWarning(); } catch (_) { }
   },
   renderAvatarGrid(el, sel) { el.innerHTML = AVATARS.map((a, i) => `<button type="button" class="av-opt${i === sel ? ' sel' : ''}" data-av="${i}" aria-label="avatar ${i + 1}">${a}</button>`).join(''); },
 

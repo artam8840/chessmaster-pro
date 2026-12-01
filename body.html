@@ -94,6 +94,7 @@
       <div class="hero-stats" id="pf-hero-stats"></div>
     </div>
     <div class="storage-warn hidden" id="pf-warn"><i data-icon="warn"></i><span data-i18n="storageWarn"></span></div>
+    <div class="note hidden" id="pf-cloud-store"><i data-icon="device"></i><span data-i18n="cloudStorageNote"></span></div>
     <div class="card guest-cta hidden" id="pf-guest">
       <div><div style="font-weight:800;font-size:1.05rem" data-i18n="guestCtaTitle"></div><div style="color:var(--muted);font-size:.88rem;margin-top:4px" data-i18n="guestCtaText"></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="pf-signup"><i data-icon="userplus"></i><span data-i18n="signUp"></span></button><button class="btn btn-sec" id="pf-login"><i data-icon="login"></i><span data-i18n="logIn"></span></button></div>
@@ -318,6 +319,8 @@
   <div class="modal-body">
     <div class="note"><i data-icon="device"></i><span data-i18n="deviceOnly"></span></div>
     <div class="storage-warn hidden" id="ac-warn"><i data-icon="warn"></i><span data-i18n="storageWarn"></span></div>
+    <div class="note hidden" id="ac-cloud-store"><i data-icon="device"></i><span data-i18n="cloudStorageNote"></span></div>
+    <div id="ac-cloud-box" class="cloud-modal-box hidden"><div class="cloud-modal-text"></div><div class="cloud-diag"></div><button type="button" class="btn btn-sec btn-sm cloud-retry-btn"></button></div>
     <div class="acct-list" id="acct-list"></div>
   </div>
   <div class="modal-foot acct-foot">
@@ -334,6 +337,8 @@
     <div class="seg" id="au-seg"><button data-au="login" class="active" data-i18n="logIn"></button><button data-au="signup" data-i18n="signUp"></button><button data-au="import" data-i18n="importData"></button></div>
     <div class="note"><i data-icon="device"></i><span data-i18n="deviceOnly"></span></div>
     <div class="storage-warn hidden" id="au-warn"><i data-icon="warn"></i><span data-i18n="storageWarn"></span></div>
+    <div class="note hidden" id="au-cloud-store"><i data-icon="device"></i><span data-i18n="cloudStorageNote"></span></div>
+    <div id="au-cloud-box" class="cloud-modal-box hidden"><div class="cloud-modal-text"></div><div class="cloud-diag"></div><button type="button" class="btn btn-sec btn-sm cloud-retry-btn"></button></div>
     <form class="au-form" id="au-login" autocomplete="on" novalidate>
       <label class="fld"><span data-i18n="username"></span><input class="inp ltr-inp" id="li-user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20"></label>
       <label class="fld"><span data-i18n="password"></span><input class="inp" type="password" id="li-pass" name="password" autocomplete="current-password" maxlength="128"></label>

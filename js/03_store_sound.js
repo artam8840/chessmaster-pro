@@ -1,10 +1,64 @@
 /* ============================ 3. STORAGE / PROFILE / ELO ============================ */
-/** localStorage that never throws: sandboxed/private webviews may block it, so fall back to memory for the session. */
+/** localStorage that never throws. A failure here must not stop the cloud backend.
+    Quota, a SecurityError, and a missing object are different: the UI names which one happened.
+    A memory-only boot fallback is not "storage blocked". */
+function classifyStorage(getStore) {
+  let store;
+  try { store = getStore(); } catch (e) {
+    return { ok: false, reason: 'access', name: (e && e.name) || 'Error', message: (e && e.message) || String(e), store: null };
+  }
+  if (!store || typeof store.getItem !== 'function' || typeof store.setItem !== 'function') {
+    return { ok: false, reason: 'missing', name: 'TypeError', message: 'no storage', store: null };
+  }
+  const key = 'cm.storage.probe';
+  let prev = null;
+  try { prev = store.getItem(key); }
+  catch (e) { return { ok: false, reason: 'access', name: (e && e.name) || 'Error', message: (e && e.message) || 'getItem', store: null }; }
+  try {
+    store.setItem(key, '1');
+    const got = store.getItem(key);
+    try { if (prev == null) store.removeItem(key); else store.setItem(key, prev); } catch (_) { }
+    if (got !== '1') return { ok: false, reason: 'readback', name: 'Error', message: 'setItem did not round-trip', store: null };
+    return { ok: true, reason: 'ok', name: '', message: '', store };
+  } catch (e) {
+    const name = (e && e.name) || 'Error';
+    const message = (e && e.message) || String(e);
+    try { if (prev == null) store.removeItem(key); else store.setItem(key, prev); } catch (_) { }
+    if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota/i.test(name + ' ' + message)) {
+      return { ok: false, reason: 'quota', name, message, store };
+    }
+    if (name === 'SecurityError') return { ok: false, reason: 'blocked', name, message, store: null };
+    return { ok: false, reason: 'error', name, message, store: null };
+  }
+}
+function applyStorageWarning() {
+  const st = window.__cmStorageStatus || { ok: true, reason: 'ok', name: '', message: '' };
+  const cloud = typeof Backend !== 'undefined' && Backend.capabilities && Backend.capabilities.cloud;
+  const key = st.ok ? null : st.reason === 'quota' ? 'storageQuota' : (st.reason === 'blocked' || st.reason === 'access' || st.reason === 'missing') ? 'storageWarn' : 'storageError';
+  const diag = st.ok ? '' : ['storage-' + st.reason, st.name, st.message].filter(Boolean).join(' · ');
+  for (const id of ['au-warn', 'ac-warn', 'pf-warn']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.classList.toggle('hidden', !key || !!cloud);
+    const span = el.querySelector('[data-i18n]'); if (span && key) span.textContent = t(key, { name: st.name || st.reason });
+    let line = el.querySelector('.cloud-diag');
+    if (!line) { line = document.createElement('div'); line.className = 'cloud-diag'; el.appendChild(line); }
+    line.textContent = (!key || cloud) ? '' : diag;
+  }
+  for (const id of ['au-cloud-store', 'ac-cloud-store', 'pf-cloud-store']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.classList.toggle('hidden', !(cloud && key));
+    let line = el.querySelector('.cloud-diag');
+    if (!line) { line = document.createElement('div'); line.className = 'cloud-diag'; el.appendChild(line); }
+    line.textContent = (cloud && key) ? diag : '';
+  }
+}
 const SafeStorage = (() => {
-  const mem = new Map(); let ls = null;
-  try { const s = window.localStorage; const k = '__cm_probe__'; s.setItem(k, '1'); s.removeItem(k); ls = s; } catch (_) { ls = null; }
+  const mem = new Map();
+  const found = classifyStorage(() => window.localStorage);
+  try { window.__cmStorageStatus = { ok: found.ok, reason: found.reason, name: found.name, message: found.message }; } catch (_) { }
+  const ls = found.ok ? found.store : (found.reason === 'quota' ? found.store : null);
   return {
-    get persistent() { return !!ls; },
+    get persistent() { return !!found.ok; },
     getItem(k) { if (ls) { try { return ls.getItem(k); } catch (_) { } } return mem.has(k) ? mem.get(k) : null; },
     setItem(k, v) { mem.set(k, String(v)); if (ls) { try { ls.setItem(k, String(v)); } catch (_) { } } },
     removeItem(k) { mem.delete(k); if (ls) { try { ls.removeItem(k); } catch (_) { } } }

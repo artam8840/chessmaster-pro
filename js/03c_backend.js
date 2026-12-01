@@ -67,4 +67,9 @@ function makeLocalBackend(accounts, storage = SafeStorage) {
 }
 let Backend = makeLocalBackend(Accounts, SafeStorage);
 /** Boot fallback: guest session on memory-only storage (used if the real backend hangs or throws during start-up). */
-function useMemoryBackend() { const st = makeMemoryStorage(); Backend = makeLocalBackend(makeAccounts(st), st); return Backend; }
+function useMemoryBackend() {
+  // A cloud session already adopted must survive a late boot fallback. Replacing Backend here
+  // is what made a slow probe look like "storage blocked" and "no server".
+  if (typeof Backend !== 'undefined' && Backend.kind === 'supabase' && Backend.capabilities && Backend.capabilities.cloud) return Backend;
+  const st = makeMemoryStorage(); Backend = makeLocalBackend(makeAccounts(st), st); return Backend;
+}
