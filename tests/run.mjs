@@ -42,6 +42,7 @@ async function boot(browser, opts = {}) {
   const page = await ctx.newPage();
   page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !ignoreConsole(m.text())) errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  if (opts.blockPuzzles) await page.route('**/data/puzzles/**', r => r.abort());
   await page.goto(SITE);
   await page.waitForFunction(() => window.ChessMasterReady, null, { timeout: 20000 });
   return { ctx, page, errors };
@@ -73,6 +74,56 @@ async function run(browser) {
   await page.evaluate(() => App.playMove({ from: 'e2', to: 'e4' }, false));
   ok('pass-and-play move', await page.evaluate(() => App.P.game.length === 1 && App.P.mode === 'local'));
   ok('no console errors on local play', errors.length === 0, errors.slice(0, 4).join(' | '));
+  ok('puzzle chunks are not in the initial page', !/data\/puzzles\/r\d+\.json/.test(await page.content()));
+  await ctx.close();
+
+  // ---- lichess puzzle chunks ----
+  ({ ctx, page, errors } = await boot(browser, { config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } }));
+  await page.click('.sidenav [data-nav="puzzles"]');
+  await page.waitForFunction(() => App.Z && App.Z.state === 'solving' && App.Z.step === 1 && Puzzles.bands.size > 0, null, { timeout: 15000 });
+  ok('puzzle chunk loaded', await page.evaluate(() => Puzzles.index && Puzzles.index.total >= 15000 && Puzzles.bands.size >= 1));
+  ok('opponent move is applied and the user is to move', await page.evaluate(() => App.Z.orientation === App.Z.game.turn && App.Z.step === 1));
+  const solvedPuzzle = await page.evaluate(() => ({ id: App.Z.puzzle.id, n: App.Z.puzzle.n, moves: App.Z.puzzle.moves, elo: Store.data.ratings.puzzles.elo }));
+  for (let i = 1; i < solvedPuzzle.moves.length; i += 2) {
+    await page.evaluate(u => App.puzzleMove({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }), solvedPuzzle.moves[i]);
+    if (i + 2 < solvedPuzzle.moves.length) await page.waitForFunction(s => App.Z.state === 'solving' && App.Z.step > s, i, { timeout: 4000 });
+  }
+  await page.waitForFunction(() => App.Z.state === 'solved', null, { timeout: 4000 });
+  const afterSolve = await page.evaluate(n => ({ elo: Store.data.ratings.puzzles.elo, on: Puzzles.isSolved({ n, id: '' }), label: Puzzles.label() }), solvedPuzzle.n);
+  ok('solving updates the puzzle rating', afterSolve.elo > solvedPuzzle.elo, String(afterSolve.elo));
+  ok('solved puzzle is recorded', afterSolve.on && /\/1[0-9]{4}/.test(afterSolve.label), afterSolve.label);
+  await page.evaluate(() => App.nextPuzzle());
+  await page.waitForFunction(id => App.Z && App.Z.puzzle && App.Z.puzzle.id !== id && App.Z.state === 'solving', solvedPuzzle.id, { timeout: 10000 });
+  ok('next puzzle is not a repeat', await page.evaluate(p => App.Z.puzzle.id !== p.id && Puzzles.isSolved(p), solvedPuzzle));
+  await page.selectOption('#pz-filter', 'fork');
+  await page.waitForFunction(() => App.Z.state === 'solving' && App.Z.puzzle && (App.Z.puzzle.mask & 8), null, { timeout: 10000 });
+  ok('theme filter keeps forks', await page.evaluate(() => (App.Z.puzzle.mask & 8) !== 0 && document.getElementById('pz-filter').value === 'fork'));
+  let wrong = null;
+  for (let attempt = 0; attempt < 6 && !wrong; attempt++) {
+    wrong = await page.evaluate(() => {
+      const exp = App.Z.puzzle.moves[App.Z.step];
+      const bad = App.Z.game.allLegal().find(m => (m.from + m.to + (m.promotion || '')) !== exp);
+      return bad ? { from: bad.from, to: bad.to, promotion: bad.promotion } : null;
+    });
+    if (!wrong) {
+      await page.evaluate(() => App.nextPuzzle());
+      await page.waitForFunction(() => App.Z.state === 'solving' && (App.Z.puzzle.mask & 8), null, { timeout: 10000 });
+    }
+  }
+  ok('a legal wrong move exists', !!wrong);
+  if (wrong) {
+    const beforeWrong = await page.evaluate(() => Store.data.ratings.puzzles.elo);
+    await page.evaluate(m => App.puzzleMove(m), wrong);
+    await page.waitForFunction(elo => App.Z.failed && Store.data.ratings.puzzles.elo < elo, beforeWrong, { timeout: 4000 });
+    ok('wrong move lowers the puzzle rating', await page.evaluate(elo => Store.data.ratings.puzzles.elo < elo, beforeWrong));
+  } else ok('wrong move lowers the puzzle rating', false);
+  ok('no console errors during puzzles', errors.length === 0, errors.slice(0, 4).join(' | '));
+  await ctx.close();
+
+  ({ ctx, page, errors } = await boot(browser, { blockPuzzles: true, config: { SUPABASE_URL: '', SUPABASE_ANON_KEY: '', REALTIME: false } }));
+  await page.click('.sidenav [data-nav="puzzles"]');
+  await page.waitForFunction(() => App.Z && App.Z.state === 'solving' && Puzzles.failed, null, { timeout: 10000 });
+  ok('failed chunk fetch uses the built-in 50', await page.evaluate(() => Puzzles.failed && !Puzzles.index && PUZZLES.some(p => p.id === App.Z.puzzle.id) && Puzzles.label().endsWith('/50')));
   await ctx.close();
 
   // ---- unreachable cloud ----

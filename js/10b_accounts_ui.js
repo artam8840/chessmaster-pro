@@ -148,7 +148,7 @@ Object.assign(App, {
     $('pf-hero-stats').innerHTML = [[games, t('totalGames'), ''], [(games ? Math.round(wins / games * 100) : 0) + '%', t('winRate'), 'var(--green)'], [R.puzzles.elo, t('puzzleRating'), '#f7a531'], [d.puzzle.bestStreak, t('bestStreak'), '#5d9be0']]
       .map(([v, l, c]) => `<div class="hs"><div class="v mono"${c ? ` style="color:${c}"` : ''}>${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
     const rows = ['bullet', 'blitz', 'rapid'].map(k => { const r = R[k]; return `<tr><td style="font-weight:700">${esc(t(k))}</td><td class="mono">${r.elo}</td><td class="mono">${r.peak}</td><td class="mono">${r.games}</td><td class="mono">${r.games ? Math.round(r.wins / r.games * 100) : 0}%</td></tr>`; }).join('')
-      + `<tr><td style="font-weight:700">${esc(t('puzzles'))}</td><td class="mono">${R.puzzles.elo}</td><td class="mono">${R.puzzles.peak}</td><td class="mono">${d.puzzle.solved.length}/${PUZZLES.length}</td><td class="mono">${esc(t('streak'))} ${d.puzzle.streak}</td></tr>`;
+      + `<tr><td style="font-weight:700">${esc(t('puzzles'))}</td><td class="mono">${R.puzzles.elo}</td><td class="mono">${R.puzzles.peak}</td><td class="mono">${Puzzles.label()}</td><td class="mono">${esc(t('streak'))} ${d.puzzle.streak}</td></tr>`;
     $('pf-stats').innerHTML = `<thead><tr><th></th><th>${esc(t('rating'))}</th><th>${esc(t('peak'))}</th><th>${esc(t('totalGames'))}</th><th>${esc(t('winRate'))}</th></tr></thead><tbody>${rows}</tbody>`;
     $('pf-dname').value = d.name || ''; $('pf-dname').placeholder = this.myName();
     this.renderAvatarGrid($('pf-av-grid'), d.avatar % AVATARS.length);

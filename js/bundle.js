@@ -169,7 +169,8 @@ const I18N = {
     import: 'Import', export: 'Export', bestMove: 'Best move', undo: 'Undo', reset: 'Reset', pgnFen: 'PGN / FEN', copy: 'Copy', copyPgn: 'Copy PGN', download: 'Download .pgn',
     importHelp: 'Paste a PGN game or a FEN position.', playFromHere: 'Play vs AI from FEN', loadAnalysis: 'Open in Analysis',
     puzzleRating: 'Puzzle rating', streak: 'Streak', solved: 'Solved', theme: 'Theme', allThemes: 'All themes', retry: 'Retry', solution: 'Solution', nextPuzzle: 'Next puzzle',
-    th_mate1: 'Mate in 1', th_mate2: 'Mate in 2', th_fork: 'Fork', th_pin: 'Pin', th_discovered: 'Discovered attack',
+    th_mate1: 'Mate in 1', th_mate2: 'Mate in 2', th_mate3: 'Mate in 3', th_fork: 'Fork', th_pin: 'Pin', th_skewer: 'Skewer', th_discovered: 'Discovered attack', th_hanging: 'Hanging piece', th_endgame: 'Endgame', th_sacrifice: 'Sacrifice',
+    pzLoading: 'Loading puzzles…',
     profileName: 'Player name', save: 'Save', boardTheme: 'Board theme', pieceSet: 'Piece set', optCoords: 'Show coordinates', optLegal: 'Show legal moves',
     optEval: 'Show evaluation bar', optAnim: 'Animate pieces', optPremove: 'Enable premoves', optAutoQ: 'Always promote to queen', optSound: 'Sound effects',
     annotHelp: 'Right-click a square to highlight it, right-drag to draw an arrow (Shift = red, Ctrl = green, Alt = yellow). Left-click clears drawings. Right-click cancels a premove. Keys: ← → step moves, ↑ ↓ first/last, F flips.',
@@ -314,7 +315,8 @@ const I18N = {
     import: 'وارد کردن', export: 'خروجی', bestMove: 'بهترین حرکت', undo: 'برگشت', reset: 'از نو', pgnFen: 'PGN / FEN', copy: 'کپی', copyPgn: 'کپی PGN', download: 'دانلود ‎.pgn',
     importHelp: 'یک بازی PGN یا یک موقعیت FEN را اینجا بچسبانید.', playFromHere: 'بازی با AI از این FEN', loadAnalysis: 'باز کردن در آنالیز',
     puzzleRating: 'ریتینگ پازل', streak: 'روند', solved: 'حل‌شده', theme: 'موضوع', allThemes: 'همه موضوع‌ها', retry: 'تکرار', solution: 'جواب', nextPuzzle: 'پازل بعدی',
-    th_mate1: 'مات در ۱', th_mate2: 'مات در ۲', th_fork: 'چنگال', th_pin: 'آچمز', th_discovered: 'حمله آشکار',
+    th_mate1: 'مات در ۱', th_mate2: 'مات در ۲', th_mate3: 'مات در ۳', th_fork: 'چنگال', th_pin: 'آچمز', th_skewer: 'سیخ‌کشی', th_discovered: 'حمله آشکار', th_hanging: 'مهرهٔ آویزان', th_endgame: 'آخربازی', th_sacrifice: 'قربانی',
+    pzLoading: 'در حال بارگذاری پازل‌ها…',
     profileName: 'نام بازیکن', save: 'ذخیره', boardTheme: 'تم صفحه', pieceSet: 'سبک مهره', optCoords: 'نمایش مختصات', optLegal: 'نمایش حرکات مجاز',
     optEval: 'نمایش نوار ارزیابی', optAnim: 'انیمیشن مهره‌ها', optPremove: 'فعال بودن پیش‌حرکت', optAutoQ: 'ارتقای خودکار به وزیر', optSound: 'جلوه‌های صوتی',
     annotHelp: 'کلیک راست روی خانه = هایلایت، کشیدن با کلیک راست = فلش (Shift قرمز، Ctrl سبز، Alt زرد). کلیک چپ پاک می‌کند. کلیک راست پیش‌حرکت را لغو می‌کند. کلیدها: ← → حرکت‌ها، ↑ ↓ اول/آخر، F چرخش.',
@@ -517,7 +519,7 @@ const Store = {
     return {
       name: '', avatar: 0,
       ratings: { bullet: r(), blitz: r(), rapid: r(), puzzles: Object.assign(r(), { elo: 1200, peak: 1200, history: [1200] }) },
-      puzzle: { solved: [], streak: 0, bestStreak: 0, attempts: 0 },
+      puzzle: { solved: [], bits: '', streak: 0, bestStreak: 0, attempts: 0 },
       recent: [],
       settings: { theme: 'green', pieces: 'modern', coords: true, legal: true, evalBar: true, anim: true, premove: true, autoQueen: false, sound: true, lang: 'fa' },
       setup: { mode: 'ai', bot: 'kian', color: 'r', tc: '600,0', rated: true, autoFlip: false }
@@ -2463,21 +2465,161 @@ const Review = {
   uciToSan(fen, uci) { if (!uci) return null; try { const c = new Chess(fen); const m = c.move(Rules.parseUci(uci)); return m ? m.san : null; } catch (_) { return null; } }
 };
 
-/* ============================ 11. PUZZLES ============================ */
+/* ============================ 11. PUZZLES ============================
+   The page ships 50 built-in puzzles. About 20,000 more live in data/puzzles/rNNNN.json
+   and are fetched the first time the puzzles tab needs that rating band.
+   Lichess semantics: moves[0] is the opponent's move and is played before the user moves. */
+const PUZZLE_THEMES = ['mate1', 'mate2', 'mate3', 'fork', 'pin', 'skewer', 'discovered', 'hanging', 'endgame', 'sacrifice'];
+function puzzlePopcount(bits) {
+  if (!bits) return 0;
+  let n = 0;
+  try {
+    const bin = atob(bits);
+    for (let i = 0; i < bin.length; i++) { let x = bin.charCodeAt(i); while (x) { n += x & 1; x >>= 1; } }
+  } catch (_) { return 0; }
+  return n;
+}
+function puzzleBitOn(bits, index) {
+  if (!bits || index < 0) return false;
+  try {
+    const bin = atob(bits);
+    const byte = bin.charCodeAt(index >> 3);
+    if (!byte) return false;
+    return !!(byte & (1 << (index & 7)));
+  } catch (_) { return false; }
+}
+function puzzleSetBit(index) {
+  const total = (Puzzles.index && Puzzles.index.total) || (index + 1);
+  const len = Math.ceil(Math.max(total, index + 1) / 8);
+  const bytes = new Uint8Array(len);
+  try {
+    const bin = atob(Store.data.puzzle.bits || '');
+    for (let i = 0; i < bin.length && i < len; i++) bytes[i] = bin.charCodeAt(i);
+  } catch (_) { }
+  bytes[index >> 3] |= 1 << (index & 7);
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  Store.data.puzzle.bits = btoa(s);
+}
 const Puzzles = {
-  list() { return PUZZLES; },
-  byId(id) { return PUZZLES.find(p => p.id === id); },
-  pick(theme, rating, excludeId) {
-    const solved = new Set(Store.data.puzzle.solved);
+  themes: PUZZLE_THEMES,
+  index: null,
+  bands: new Map(),
+  failed: false,
+  _indexP: null,
+  assetV() {
+    try {
+      const s = document.querySelector('script[src*="bundle.js"]');
+      const m = s && /[?&]v=([^&]+)/.exec(s.getAttribute('src') || '');
+      return m ? m[1] : '';
+    } catch (_) { return ''; }
+  },
+  url(file) {
+    const v = this.assetV();
+    return 'data/puzzles/' + file + (v ? ('?v=' + encodeURIComponent(v)) : '');
+  },
+  primary(mask) {
+    for (let i = 0; i < PUZZLE_THEMES.length; i++) if (mask & (1 << i)) return PUZZLE_THEMES[i];
+    return 'fork';
+  },
+  decode(row) {
+    const mask = row[4] | 0;
+    return { id: row[0], fen: row[1], moves: String(row[2]).split(' '), rating: row[3] | 0, mask, n: row[5] | 0, theme: this.primary(mask) };
+  },
+  async ensureIndex() {
+    if (this.index || this.failed) return this.index;
+    if (this._indexP) return this._indexP;
+    this._indexP = (async () => {
+      try {
+        const res = await fetch(this.url('index.json'));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        this.index = await res.json();
+        return this.index;
+      } catch (e) {
+        console.info('[puzzles] using the built-in set (' + ((e && e.message) || 'unavailable') + ')');
+        this.failed = true; this.index = null; return null;
+      } finally { this._indexP = null; }
+    })();
+    return this._indexP;
+  },
+  async ensureBand(id) {
+    if (this.bands.has(id)) return this.bands.get(id);
+    const res = await fetch(this.url(id + '.json'));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const raw = await res.json();
+    const solved = new Set(Store.data.puzzle.solved || []);
+    const list = raw.puzzles.map(row => this.decode(row));
+    for (const p of list) if (solved.has(p.id) && !puzzleBitOn(Store.data.puzzle.bits, p.n)) puzzleSetBit(p.n);
+    this.bands.set(id, list);
+    return list;
+  },
+  isSolved(p) {
+    if (!p) return false;
+    if (Number.isInteger(p.n) && puzzleBitOn(Store.data.puzzle.bits, p.n)) return true;
+    return (Store.data.puzzle.solved || []).includes(p.id);
+  },
+  markSolved(p) {
+    if (!p) return;
+    if (Number.isInteger(p.n)) puzzleSetBit(p.n);
+    else if (!(Store.data.puzzle.solved || []).includes(p.id)) Store.data.puzzle.solved.push(p.id);
+  },
+  progress() {
+    if (this.index && this.index.total) return { solved: puzzlePopcount(Store.data.puzzle.bits), total: this.index.total };
+    return { solved: (Store.data.puzzle.solved || []).length, total: PUZZLES.length };
+  },
+  label() { const p = this.progress(); return p.solved + '/' + p.total; },
+  pickBuiltin(theme, rating, excludeId) {
+    const solved = new Set(Store.data.puzzle.solved || []);
     let pool = PUZZLES.filter(p => (theme === 'all' || p.theme === theme) && p.id !== excludeId);
     let fresh = pool.filter(p => !solved.has(p.id));
-    if (!fresh.length) { fresh = pool; if (pool.length) toast(t('pzDoneAll')); }
+    if (!fresh.length) { fresh = pool; if (pool.length) { try { toast(t('pzDoneAll')); } catch (_) { } } }
     if (!fresh.length) return PUZZLES[0];
     fresh.sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating));
     const top = fresh.slice(0, Math.min(4, fresh.length));
     return top[Math.floor(Math.random() * top.length)];
   },
-  /** Validate every puzzle with chess.js: all moves legal, mate themes end in checkmate. */
+  async collect(theme, rating, width, excludeId) {
+    const bit = theme === 'all' ? 0 : (1 << PUZZLE_THEMES.indexOf(theme));
+    if (theme !== 'all' && bit <= 0) return [];
+    const bands = this.index.bands.filter(b => b.max >= rating - width && b.min <= rating + width);
+    const out = [];
+    for (const b of bands) {
+      let list;
+      try { list = await this.ensureBand(b.id); }
+      catch (e) { this.failed = true; throw e; }
+      for (const p of list) {
+        if (p.id === excludeId) continue;
+        if (Math.abs(p.rating - rating) > width) continue;
+        if (bit && !(p.mask & bit)) continue;
+        out.push(p);
+      }
+    }
+    return out;
+  },
+  async pick(theme, rating, excludeId) {
+    const idx = await this.ensureIndex();
+    if (!idx) return this.pickBuiltin(theme, rating, excludeId);
+    let fresh = [];
+    for (let width = 150; width <= 900; width += 150) {
+      let pool;
+      try { pool = await this.collect(theme, rating, width, excludeId); }
+      catch (_) { return this.pickBuiltin(theme, rating, excludeId); }
+      fresh = pool.filter(p => !this.isSolved(p));
+      if (fresh.length) break;
+    }
+    let pool = fresh;
+    if (!pool.length) {
+      try {
+        const all = await this.collect(theme, rating, 2400, excludeId);
+        if (all.length) { pool = all; try { toast(t('pzDoneAll')); } catch (_) { } }
+      } catch (_) { return this.pickBuiltin(theme, rating, excludeId); }
+    }
+    if (!pool.length) return this.pickBuiltin(theme, rating, excludeId);
+    pool.sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating) || (a.id < b.id ? -1 : 1));
+    const top = pool.slice(0, Math.min(8, pool.length));
+    return top[Math.floor(Math.random() * top.length)];
+  },
+  /** The 50 built-in puzzles. The full set is checked by scripts/verify-puzzles.mjs. */
   verifyAll() {
     const bad = [];
     for (const p of PUZZLES) {
@@ -3071,13 +3213,16 @@ const App = {
   },
 
   /* ---------- PUZZLES ---------- */
-  nextPuzzle() {
+  async nextPuzzle() {
     const theme = $('pz-filter').value; const cur = this.Z.puzzle ? this.Z.puzzle.id : null;
-    this.loadPuzzle(Puzzles.pick(theme, Store.data.ratings.puzzles.elo, cur));
+    if (!this.Z.puzzle && $('pz-title')) $('pz-title').textContent = t('pzLoading');
+    const p = await Puzzles.pick(theme, Store.data.ratings.puzzles.elo, cur);
+    if (p) this.loadPuzzle(p);
   },
   loadPuzzle(p, retry = false) {
+    if (!p) return;
     const Z = this.Z; Z.gen++; const gen = Z.gen;
-    Object.assign(Z, { puzzle: p, game: new GameState(p.fen), viewPly: 0, step: 0, state: 'opp', failed: false, hintUsed: false, hintLevel: 0, rated: !retry && !Store.data.puzzle.solved.includes(p.id) });
+    Object.assign(Z, { puzzle: p, game: new GameState(p.fen), viewPly: 0, step: 0, state: 'opp', failed: false, hintUsed: false, hintLevel: 0, rated: !retry && !Puzzles.isSolved(p) });
     Z.orientation = other(Z.game.turn);
     this.board.clearDrawings(); this.board.setSysArrows([]);
     if (this.view === 'puzzles') this.refresh(false);
@@ -3111,7 +3256,7 @@ const App = {
     if (Z.step >= Z.puzzle.moves.length) {
       Z.state = 'solved';
       if (!Z.failed) this.puzzleResult(1);
-      if (!Store.data.puzzle.solved.includes(Z.puzzle.id)) Store.data.puzzle.solved.push(Z.puzzle.id);
+      Puzzles.markSolved(Z.puzzle);
       Store.save(); setTimeout(() => Sound.play('correct'), 120); this.renderPuzzlePanel(); return true;
     }
     Z.state = 'opp'; this.renderPuzzlePanel();
@@ -3148,7 +3293,7 @@ const App = {
   renderPuzzlePanel(fromRetry) {
     const Z = this.Z, p = Z.puzzle; if (!p) return;
     const pz = Store.data.puzzle;
-    $('pz-rating').textContent = Store.data.ratings.puzzles.elo; $('pz-streak').textContent = pz.streak; $('pz-solved').textContent = `${pz.solved.length}/${PUZZLES.length}`;
+    $('pz-rating').textContent = Store.data.ratings.puzzles.elo; $('pz-streak').textContent = pz.streak; $('pz-solved').textContent = Puzzles.label();
     $('pz-theme').textContent = t('th_' + p.theme); $('pz-info').textContent = `#${p.id} · ${p.rating}`;
     const st = $('pz-status'), ico = $('pz-ico'); st.className = 'puz-status'; ico.className = 'ps-ico' + (Z.orientation === 'b' ? ' b' : ''); ico.textContent = '';
     const side = Z.orientation === 'w' ? t('sideWhite') : t('sideBlack');
@@ -3239,10 +3384,10 @@ const App = {
     const lg = leagueOf(Math.max(R.bullet.peak, R.blitz.peak, R.rapid.peak)); const le = $('home-league'); le.textContent = lg.label; le.style.color = lg.col;
     const games = R.bullet.games + R.blitz.games + R.rapid.games, wins = R.bullet.wins + R.blitz.wins + R.rapid.wins;
     $('hs-games').textContent = games; $('hs-win').textContent = (games ? Math.round(wins / games * 100) : 0) + '%';
-    $('hs-puz').textContent = d.puzzle.solved.length; $('hs-streak').textContent = d.puzzle.bestStreak;
+    $('hs-puz').textContent = Puzzles.progress().solved; $('hs-streak').textContent = d.puzzle.bestStreak;
     $('home-ratings').innerHTML = ['bullet', 'blitz', 'rapid', 'puzzles'].map(k => {
       const r = R[k]; const dl = r.delta > 0 ? `<span class="dpos">+${r.delta}</span>` : r.delta < 0 ? `<span class="dneg">${r.delta}</span>` : '—';
-      return `<div class="rc" data-rc="${k}"><div class="top"><span style="display:flex;gap:6px;align-items:center">${icon(k === 'puzzles' ? 'puzzle' : k).replace('<svg', '<svg style="width:18px;height:18px;fill:var(--green)"')}${esc(t(k))}</span><span class="mono">${dl}</span></div><div class="elo mono">${r.elo}</div><div class="meta"><span class="mono">${esc(t('peak'))} ${r.peak}</span><span class="mono">${k === 'puzzles' ? d.puzzle.solved.length + '/' + PUZZLES.length : r.games + ' ' + esc(t('games'))}</span></div></div>`;
+      return `<div class="rc" data-rc="${k}"><div class="top"><span style="display:flex;gap:6px;align-items:center">${icon(k === 'puzzles' ? 'puzzle' : k).replace('<svg', '<svg style="width:18px;height:18px;fill:var(--green)"')}${esc(t(k))}</span><span class="mono">${dl}</span></div><div class="elo mono">${r.elo}</div><div class="meta"><span class="mono">${esc(t('peak'))} ${r.peak}</span><span class="mono">${k === 'puzzles' ? Puzzles.label() : r.games + ' ' + esc(t('games'))}</span></div></div>`;
     }).join('');
     this.renderChart();
     const tb = $('recent-body');
@@ -3487,7 +3632,7 @@ Object.assign(App, {
     $('pf-hero-stats').innerHTML = [[games, t('totalGames'), ''], [(games ? Math.round(wins / games * 100) : 0) + '%', t('winRate'), 'var(--green)'], [R.puzzles.elo, t('puzzleRating'), '#f7a531'], [d.puzzle.bestStreak, t('bestStreak'), '#5d9be0']]
       .map(([v, l, c]) => `<div class="hs"><div class="v mono"${c ? ` style="color:${c}"` : ''}>${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
     const rows = ['bullet', 'blitz', 'rapid'].map(k => { const r = R[k]; return `<tr><td style="font-weight:700">${esc(t(k))}</td><td class="mono">${r.elo}</td><td class="mono">${r.peak}</td><td class="mono">${r.games}</td><td class="mono">${r.games ? Math.round(r.wins / r.games * 100) : 0}%</td></tr>`; }).join('')
-      + `<tr><td style="font-weight:700">${esc(t('puzzles'))}</td><td class="mono">${R.puzzles.elo}</td><td class="mono">${R.puzzles.peak}</td><td class="mono">${d.puzzle.solved.length}/${PUZZLES.length}</td><td class="mono">${esc(t('streak'))} ${d.puzzle.streak}</td></tr>`;
+      + `<tr><td style="font-weight:700">${esc(t('puzzles'))}</td><td class="mono">${R.puzzles.elo}</td><td class="mono">${R.puzzles.peak}</td><td class="mono">${Puzzles.label()}</td><td class="mono">${esc(t('streak'))} ${d.puzzle.streak}</td></tr>`;
     $('pf-stats').innerHTML = `<thead><tr><th></th><th>${esc(t('rating'))}</th><th>${esc(t('peak'))}</th><th>${esc(t('totalGames'))}</th><th>${esc(t('winRate'))}</th></tr></thead><tbody>${rows}</tbody>`;
     $('pf-dname').value = d.name || ''; $('pf-dname').placeholder = this.myName();
     this.renderAvatarGrid($('pf-av-grid'), d.avatar % AVATARS.length);

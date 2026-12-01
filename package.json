@@ -8,7 +8,9 @@
     "build:single": "node scripts/build.mjs && node scripts/build-single.mjs",
     "start": "node scripts/build.mjs && node scripts/serve.mjs",
     "mock": "node scripts/mock-cloud.mjs",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "puzzles": "node scripts/build-puzzles.mjs",
+    "puzzles:verify": "node scripts/verify-puzzles.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.2",

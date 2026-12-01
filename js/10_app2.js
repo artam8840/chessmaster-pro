@@ -82,13 +82,16 @@
   },
 
   /* ---------- PUZZLES ---------- */
-  nextPuzzle() {
+  async nextPuzzle() {
     const theme = $('pz-filter').value; const cur = this.Z.puzzle ? this.Z.puzzle.id : null;
-    this.loadPuzzle(Puzzles.pick(theme, Store.data.ratings.puzzles.elo, cur));
+    if (!this.Z.puzzle && $('pz-title')) $('pz-title').textContent = t('pzLoading');
+    const p = await Puzzles.pick(theme, Store.data.ratings.puzzles.elo, cur);
+    if (p) this.loadPuzzle(p);
   },
   loadPuzzle(p, retry = false) {
+    if (!p) return;
     const Z = this.Z; Z.gen++; const gen = Z.gen;
-    Object.assign(Z, { puzzle: p, game: new GameState(p.fen), viewPly: 0, step: 0, state: 'opp', failed: false, hintUsed: false, hintLevel: 0, rated: !retry && !Store.data.puzzle.solved.includes(p.id) });
+    Object.assign(Z, { puzzle: p, game: new GameState(p.fen), viewPly: 0, step: 0, state: 'opp', failed: false, hintUsed: false, hintLevel: 0, rated: !retry && !Puzzles.isSolved(p) });
     Z.orientation = other(Z.game.turn);
     this.board.clearDrawings(); this.board.setSysArrows([]);
     if (this.view === 'puzzles') this.refresh(false);
@@ -122,7 +125,7 @@
     if (Z.step >= Z.puzzle.moves.length) {
       Z.state = 'solved';
       if (!Z.failed) this.puzzleResult(1);
-      if (!Store.data.puzzle.solved.includes(Z.puzzle.id)) Store.data.puzzle.solved.push(Z.puzzle.id);
+      Puzzles.markSolved(Z.puzzle);
       Store.save(); setTimeout(() => Sound.play('correct'), 120); this.renderPuzzlePanel(); return true;
     }
     Z.state = 'opp'; this.renderPuzzlePanel();
@@ -159,7 +162,7 @@
   renderPuzzlePanel(fromRetry) {
     const Z = this.Z, p = Z.puzzle; if (!p) return;
     const pz = Store.data.puzzle;
-    $('pz-rating').textContent = Store.data.ratings.puzzles.elo; $('pz-streak').textContent = pz.streak; $('pz-solved').textContent = `${pz.solved.length}/${PUZZLES.length}`;
+    $('pz-rating').textContent = Store.data.ratings.puzzles.elo; $('pz-streak').textContent = pz.streak; $('pz-solved').textContent = Puzzles.label();
     $('pz-theme').textContent = t('th_' + p.theme); $('pz-info').textContent = `#${p.id} · ${p.rating}`;
     const st = $('pz-status'), ico = $('pz-ico'); st.className = 'puz-status'; ico.className = 'ps-ico' + (Z.orientation === 'b' ? ' b' : ''); ico.textContent = '';
     const side = Z.orientation === 'w' ? t('sideWhite') : t('sideBlack');
@@ -250,10 +253,10 @@
     const lg = leagueOf(Math.max(R.bullet.peak, R.blitz.peak, R.rapid.peak)); const le = $('home-league'); le.textContent = lg.label; le.style.color = lg.col;
     const games = R.bullet.games + R.blitz.games + R.rapid.games, wins = R.bullet.wins + R.blitz.wins + R.rapid.wins;
     $('hs-games').textContent = games; $('hs-win').textContent = (games ? Math.round(wins / games * 100) : 0) + '%';
-    $('hs-puz').textContent = d.puzzle.solved.length; $('hs-streak').textContent = d.puzzle.bestStreak;
+    $('hs-puz').textContent = Puzzles.progress().solved; $('hs-streak').textContent = d.puzzle.bestStreak;
     $('home-ratings').innerHTML = ['bullet', 'blitz', 'rapid', 'puzzles'].map(k => {
       const r = R[k]; const dl = r.delta > 0 ? `<span class="dpos">+${r.delta}</span>` : r.delta < 0 ? `<span class="dneg">${r.delta}</span>` : '—';
-      return `<div class="rc" data-rc="${k}"><div class="top"><span style="display:flex;gap:6px;align-items:center">${icon(k === 'puzzles' ? 'puzzle' : k).replace('<svg', '<svg style="width:18px;height:18px;fill:var(--green)"')}${esc(t(k))}</span><span class="mono">${dl}</span></div><div class="elo mono">${r.elo}</div><div class="meta"><span class="mono">${esc(t('peak'))} ${r.peak}</span><span class="mono">${k === 'puzzles' ? d.puzzle.solved.length + '/' + PUZZLES.length : r.games + ' ' + esc(t('games'))}</span></div></div>`;
+      return `<div class="rc" data-rc="${k}"><div class="top"><span style="display:flex;gap:6px;align-items:center">${icon(k === 'puzzles' ? 'puzzle' : k).replace('<svg', '<svg style="width:18px;height:18px;fill:var(--green)"')}${esc(t(k))}</span><span class="mono">${dl}</span></div><div class="elo mono">${r.elo}</div><div class="meta"><span class="mono">${esc(t('peak'))} ${r.peak}</span><span class="mono">${k === 'puzzles' ? Puzzles.label() : r.games + ' ' + esc(t('games'))}</span></div></div>`;
     }).join('');
     this.renderChart();
     const tb = $('recent-body');
