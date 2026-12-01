@@ -54,6 +54,11 @@ button{cursor:pointer;border:none;background:none}
 .nav-foot .nav-item{padding:8px 12px;font-size:.86rem}
 .credit{font-size:.62rem;color:#6f6c69;padding:6px 8px 0;line-height:1.35}
 .credit a{color:#8b8987}
+a.tg-link{text-decoration:none;color:var(--muted)}
+a.nav-item.tg-link{color:var(--muted)}
+a.nav-item.tg-link:hover{color:#fff}
+a.tg-link:focus,a.tg-link:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.tb-tg-label{display:none}
 
 /* ---------- Mobile top bar + bottom nav ---------- */
 .topbar{display:none}
@@ -364,10 +369,11 @@ html[dir=rtl] .ltr-inp::placeholder{text-align:right}
 @media (max-width:700px){
   body{flex-direction:column}
   .sidenav{display:none}
-  .topbar{display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:6px 10px;position:sticky;top:0;z-index:40;height:48px}
-  .topbar .brand{padding:0}
+  .topbar{display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:6px 10px;position:sticky;top:0;z-index:40;height:48px;gap:8px}
+  .topbar .brand{padding:0;min-width:0;flex:1}
   .topbar .brand-logo{width:30px;height:30px}
-  .topbar .brand-text{display:block}
+  .topbar .brand-text{display:block;min-width:0}
+  .topbar .brand-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.95rem}
   .topbar .tb-actions{display:flex;gap:6px}
   .topbar .icon-btn{width:34px;height:32px}
   .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--panel);z-index:40;border-top:1px solid var(--border);height:58px;padding-bottom:env(safe-area-inset-bottom)}

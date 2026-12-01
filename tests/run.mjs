@@ -63,8 +63,29 @@ async function run(browser) {
   ok('engine available', /stockfish|builtin/.test(kind), kind);
   ok('self-hosted stockfish', kind.startsWith('stockfish'), kind);
   if (browserName !== 'webkit') {
+    const tg = page.locator('#nav-tg');
+    ok('telegram sits beside the language switch', await tg.isVisible() && await page.locator('#nav-lang').isVisible());
+    ok('telegram href is the private chat', await tg.getAttribute('href') === 'https://t.me/mhsz_sh');
+    ok('telegram opens in a new tab', await tg.getAttribute('target') === '_blank' && /noopener/.test(await tg.getAttribute('rel') || ''));
+    ok('telegram label is Persian by default', (await tg.innerText()).includes('تلگرام') && (await tg.getAttribute('aria-label')) === 'ارتباط در تلگرام');
     await page.click('#nav-lang');
     ok('english LTR', await page.evaluate(() => document.documentElement.dir === 'ltr'));
+    ok('telegram label switches to English', (await tg.innerText()).includes('Telegram') && (await tg.getAttribute('aria-label')) === 'Contact on Telegram');
+    const desktopOverflow = await page.evaluate(() => {
+      const nav = document.querySelector('.sidenav');
+      return nav.scrollWidth <= nav.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
+    });
+    ok('desktop footer does not overflow', desktopOverflow);
+  } else {
+    const tg = page.locator('#tb-tg');
+    ok('telegram sits beside the language switch', await tg.isVisible() && await page.locator('#tb-lang').isVisible());
+    ok('telegram href is the private chat', await tg.getAttribute('href') === 'https://t.me/mhsz_sh');
+    ok('telegram opens in a new tab', await tg.getAttribute('target') === '_blank' && /noopener/.test(await tg.getAttribute('rel') || ''));
+    ok('telegram label is Persian by default', (await tg.textContent()).includes('تلگرام') && (await tg.getAttribute('aria-label')) === 'ارتباط در تلگرام');
+    const before = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bar: document.querySelector('.topbar').scrollWidth <= document.querySelector('.topbar').clientWidth + 1 }));
+    ok('iphone has no horizontal overflow', before.sw <= before.cw + 1 && before.bar, JSON.stringify(before));
+    await page.click('#tb-lang');
+    ok('telegram label switches to English', (await tg.textContent()).includes('Telegram') && (await tg.getAttribute('aria-label')) === 'Contact on Telegram');
   }
   await page.click(browserName === 'webkit' ? '.bottomnav [data-nav="play"]' : '.sidenav [data-nav="play"]');
   await page.click('#mode-seg [data-mode="local"]');
