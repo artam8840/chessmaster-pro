@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<script>
+/* Boot safety net. It is the first script in the file, so it works even if a later script fails to parse or
+   run (for example when a viewer cuts the file short, or a host blocks an API). It records errors, and if the app
+   is not ready within 3 s (or an error happens before it is ready) it replaces the spinner with a visible,
+   bilingual error panel. It never touches storage or the network. */
+(function () {
+  var errs = [], shown = false;
+  window.__cmBootErrors = errs;
+  function add(m) { if (errs.length < 8) errs.push(String(m).slice(0, 300)); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function show(reason) {
+    if (reason) add(reason);
+    if (window.ChessMasterReady) return;
+    var host = document.getElementById('boot') || document.body; if (!host) { setTimeout(function () { show(); }, 200); return; }
+    var sp = host.querySelector && host.querySelector('.spinner'); if (sp) sp.style.display = 'none';
+    var m = document.getElementById('boot-msg'); if (m) m.style.display = 'none';
+    var p = document.getElementById('boot-error');
+    if (!p) { p = document.createElement('div'); p.id = 'boot-error'; p.setAttribute('role', 'alert'); p.style.cssText = 'max-width:440px;margin:0 16px;padding:18px 20px;border-radius:12px;background:#262421;color:#eee;font:14px/1.6 system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;text-align:start;box-shadow:0 8px 30px rgba(0,0,0,.4)'; host.appendChild(p); }
+    var mainLoaded = typeof window.App === 'object' && !!window.App;
+    p.innerHTML = '<div dir="ltr" style="font-weight:800;font-size:16px;margin-bottom:6px">ChessMaster Pro could not start</div>' +
+      '<div dir="rtl" style="font-weight:700;margin-bottom:10px">برنامه نتوانست اجرا شود</div>' +
+      '<div dir="ltr" style="color:#bbb;margin-bottom:8px">' + (mainLoaded ? 'The app loaded but failed while starting.' : 'The main script did not run. If you opened this file in an app\u2019s preview, the preview may have cut the file short or blocked scripts. Open it in Safari or Chrome, or use the hosted site.') + '</div>' +
+      '<div dir="rtl" style="color:#bbb;margin-bottom:10px">' + (mainLoaded ? 'برنامه بارگذاری شد ولی هنگام شروع خطا داد.' : 'اسکریپت اصلی اجرا نشد. اگر فایل را در پیش\u200cنمایش یک اپ باز کرده\u200cاید، ممکن است پیش\u200cنمایش فایل را ناقص باز کرده یا اسکریپت\u200cها را مسدود کرده باشد. آن را در Safari یا Chrome یا نسخه آنلاین باز کنید.') + '</div>' +
+      (errs.length ? '<pre style="white-space:pre-wrap;direction:ltr;text-align:left;font:12px/1.4 ui-monospace,Menlo,monospace;background:#1b1a18;padding:8px;border-radius:8px;max-height:140px;overflow:auto;margin:0 0 10px">' + esc(errs.join('\n')) + '</pre>' : '') +
+      '<button type="button" id="boot-retry" style="background:#81b64c;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:800;font-size:14px;cursor:pointer">Reload · بارگذاری دوباره</button>';
+    var b = document.getElementById('boot-retry'); if (b) b.onclick = function () { try { location.reload(); } catch (_) { } };
+    if (!shown) { shown = true; try { console.warn('[boot] start-up problem: ' + errs.join(' | ')); } catch (_) { } }
+  }
+  window.__cmShowBootError = show;
+  window.addEventListener('error', function (e) { add((e && e.message) || 'Script error'); if (!window.ChessMasterReady && !window.__cmForceBoot) show(); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; add('Unhandled promise rejection: ' + ((r && r.message) || r)); });
+  setTimeout(function () {
+    if (window.ChessMasterReady) return;
+    if (typeof window.__cmForceBoot === 'function') { try { window.__cmForceBoot('safety net 3000 ms'); } catch (e) { add(e && e.message); } }
+    if (!window.ChessMasterReady) show('Not ready after 3 s');
+  }, 3000);
+})();
+
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#312e2b">
+<meta name="description" content="ChessMaster Pro — play vs AI, pass and play, online matches, puzzles and game review.">
+<title>ChessMaster Pro | شطرنج حرفه‌ای</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2381b64c'/%3E%3Cpath fill='%23fff' d='M9 3h6l-1 2h2l-1.5 4.5c1.6 1 2.5 2.6 2.5 4.5v1H7v-1c0-1.9.9-3.5 2.5-4.5L8 5h2L9 3zm-3 13h12l1 3H5l1-3z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Vazirmatn:wght@400;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="boot" class="boot"><div class="spinner"></div><div id="boot-msg">Loading ChessMaster Pro…</div></div>
+
+<!-- ===== Desktop side navigation ===== -->
+<nav class="sidenav" id="sidenav">
+  <div class="brand" data-nav="home"><div class="brand-logo"><i data-icon="logo"></i></div>
+    <div class="brand-text"><div class="brand-name">ChessMaster <b>Pro</b></div><div class="brand-sub" data-i18n="brandSub"></div></div></div>
+  <button class="acct-chip" id="acct-chip" aria-haspopup="dialog" data-i18n-title="accounts">
+    <span class="avatar acct-av" id="acct-av"></span>
+    <span class="acct-txt"><span class="acct-name" id="acct-name"></span><span class="acct-sub" id="acct-sub"></span></span>
+    <i data-icon="switch" class="acct-sw"></i>
+  </button>
+  <div class="nav-list">
+    <button class="nav-item" data-nav="home"><i data-icon="home"></i><span data-i18n="navHome"></span></button>
+    <button class="nav-item" data-nav="play"><i data-icon="play"></i><span data-i18n="navPlay"></span></button>
+    <button class="nav-item" data-nav="puzzles"><i data-icon="puzzle"></i><span data-i18n="navPuzzles"></span></button>
+    <button class="nav-item" data-nav="analysis"><i data-icon="analysis"></i><span data-i18n="navAnalysis"></span></button>
+  </div>
+  <div class="nav-foot">
+    <button class="nav-item" id="nav-settings"><i data-icon="gear"></i><span data-i18n="navSettings"></span></button>
+    <button class="nav-item" id="nav-sound"><i data-icon="sound" id="nav-sound-ico"></i><span id="nav-sound-txt"></span></button>
+    <button class="nav-item" id="nav-lang"><i data-icon="globe"></i><span id="nav-lang-txt"></span></button>
+    <div class="credit" data-i18n-html="credit"></div>
+  </div>
+</nav>
+
+<div class="app-main">
+  <div id="cloud-banner" class="cloud-banner hidden" role="status"></div>
+  <!-- ===== Mobile top bar ===== -->
+  <header class="topbar">
+    <div class="brand" data-nav="home"><div class="brand-logo"><i data-icon="logo"></i></div><div class="brand-text"><div class="brand-name">ChessMaster <b>Pro</b></div></div></div>
+    <div class="tb-actions">
+      <button class="icon-btn tb-acct" id="tb-acct" aria-label="Account"><span id="tb-acct-av"></span></button>
+      <button class="icon-btn" id="tb-sound" aria-label="Sound"><i data-icon="sound" id="tb-sound-ico"></i></button>
+      <button class="icon-btn mono" id="tb-lang" aria-label="Language" style="font-weight:800;font-size:.8rem"></button>
+      <button class="icon-btn" id="tb-settings" aria-label="Settings"><i data-icon="gear"></i></button>
+    </div>
+  </header>
+
+  <!-- ===== HOME ===== -->
+  <section class="view home" id="view-home">
+    <div class="card hero">
+      <div class="avatar" id="home-avatar" title="Change avatar"></div>
+      <div>
+        <h1 id="home-name"></h1>
+        <span class="user-tag mono" id="home-user"></span>
+        <span class="league" id="home-league"></span>
+        <div style="color:var(--dim);font-size:.85rem;margin-top:4px" data-i18n="welcome"></div>
+      </div>
+      <div class="hero-stats">
+        <div class="hs"><div class="v mono" id="hs-games">0</div><div class="l" data-i18n="totalGames"></div></div>
+        <div class="hs"><div class="v mono" id="hs-win" style="color:var(--green)">0%</div><div class="l" data-i18n="winRate"></div></div>
+        <div class="hs"><div class="v mono" id="hs-puz" style="color:#5d9be0">0</div><div class="l" data-i18n="puzzlesSolved"></div></div>
+        <div class="hs"><div class="v mono" id="hs-streak" style="color:#f7a531">0</div><div class="l" data-i18n="bestStreak"></div></div>
+      </div>
+    </div>
+    <div class="ratings" id="home-ratings"></div>
+    <div class="home-grid">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div style="font-weight:800" data-i18n="quickPlay"></div>
+        <div class="quick">
+          <button class="btn btn-primary" data-quick="60,0"><i data-icon="bullet"></i><span data-i18n="bullet"></span><span class="mono">1 | 0</span></button>
+          <button class="btn btn-primary" data-quick="180,2"><i data-icon="blitz"></i><span data-i18n="blitz"></span><span class="mono">3 | 2</span></button>
+          <button class="btn btn-primary" data-quick="600,0"><i data-icon="rapid"></i><span data-i18n="rapid"></span><span class="mono">10 | 0</span></button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sec" style="flex:1" data-nav="play"><i data-icon="robot"></i><span data-i18n="playBots"></span></button>
+          <button class="btn btn-sec" style="flex:1" id="home-local"><i data-icon="users"></i><span data-i18n="passPlay"></span></button>
+          <button class="btn btn-sec" style="flex:1" id="home-online"><i data-icon="users"></i><span data-i18n="homeOnline"></span></button>
+          <button class="btn btn-sec" style="flex:1" data-nav="puzzles"><i data-icon="puzzle"></i><span data-i18n="solvePuzzles"></span></button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="font-weight:800" data-i18n="ratingHistory"></div>
+          <div class="chart-tabs" id="chart-tabs">
+            <button data-ct="bullet" data-i18n="bullet"></button><button data-ct="blitz" data-i18n="blitz"></button><button data-ct="rapid" data-i18n="rapid" class="active"></button><button data-ct="puzzles" data-i18n="puzzles"></button>
+          </div>
+        </div>
+        <svg id="elo-chart" viewBox="0 0 420 150" style="width:100%;height:150px;display:block;background:var(--inset);border-radius:8px"></svg>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <div style="font-weight:800;margin-bottom:8px" data-i18n="recentGames"></div>
+        <table class="tbl"><thead><tr><th data-i18n="thOpp"></th><th data-i18n="thResult"></th><th class="hide-m" data-i18n="thFormat"></th><th data-i18n="thElo"></th><th class="hide-m" data-i18n="thDate"></th><th></th></tr></thead><tbody id="recent-body"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== PROFILE (per-account stats, security, data) ===== -->
+  <section class="view home hidden" id="view-profile">
+    <div class="card hero">
+      <div class="avatar" id="pf-avatar"></div>
+      <div style="min-width:0">
+        <h1 id="pf-name"></h1>
+        <div class="pf-meta"><span class="user-tag mono" id="pf-user"></span><span id="pf-since"></span></div>
+      </div>
+      <div class="hero-stats" id="pf-hero-stats"></div>
+    </div>
+    <div class="storage-warn hidden" id="pf-warn"><i data-icon="warn"></i><span data-i18n="storageWarn"></span></div>
+    <div class="card guest-cta hidden" id="pf-guest">
+      <div><div style="font-weight:800;font-size:1.05rem" data-i18n="guestCtaTitle"></div><div style="color:var(--muted);font-size:.88rem;margin-top:4px" data-i18n="guestCtaText"></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="pf-signup"><i data-icon="userplus"></i><span data-i18n="signUp"></span></button><button class="btn btn-sec" id="pf-login"><i data-icon="login"></i><span data-i18n="logIn"></span></button></div>
+    </div>
+    <div class="home-grid">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div style="font-weight:800" data-i18n="statsTitle"></div>
+        <div style="overflow-x:auto"><table class="tbl" id="pf-stats"></table></div>
+        <div class="lbl" data-i18n="displayName"></div>
+        <div style="display:flex;gap:6px"><input class="inp" id="pf-dname" maxlength="24" autocomplete="nickname"><button class="btn btn-primary btn-sm" id="pf-dname-save" data-i18n="save"></button></div>
+        <div class="lbl" data-i18n="avatar"></div>
+        <div class="av-grid" id="pf-av-grid"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <form class="card pf-form" id="pf-pw-form" autocomplete="on">
+          <div style="font-weight:800" data-i18n="changePassword"></div>
+          <input type="text" class="vh" autocomplete="username" id="pf-pw-user" tabindex="-1" aria-hidden="true">
+          <input class="inp" type="password" id="pf-pw-cur" autocomplete="current-password" data-i18n-ph="currentPassword">
+          <input class="inp" type="password" id="pf-pw-new" autocomplete="new-password" data-i18n-ph="newPassword">
+          <input class="inp" type="password" id="pf-pw-new2" autocomplete="new-password" data-i18n-ph="confirmPassword">
+          <div class="err" id="pf-pw-err"></div>
+          <button class="btn btn-primary" type="submit" id="pf-pw-btn"><i data-icon="key"></i><span data-i18n="changePassword"></span></button>
+        </form>
+        <div class="card pf-form">
+          <div style="font-weight:800" data-i18n="dataTitle"></div>
+          <div style="font-size:.84rem;color:var(--muted)" data-i18n="dataHelp"></div>
+          <div class="grid g2"><button class="btn btn-sec" id="pf-export"><i data-icon="download"></i><span data-i18n="exportData"></span></button><button class="btn btn-sec" id="pf-import"><i data-icon="upload"></i><span data-i18n="importData"></span></button></div>
+          <button class="btn btn-sec" id="pf-copy-export"><i data-icon="share"></i><span data-i18n="copyExport"></span></button>
+          <div class="grid g2" id="pf-acct-actions"><button class="btn btn-sec" id="pf-logout"><i data-icon="logout"></i><span data-i18n="logOut"></span></button><button class="btn btn-sec danger" id="pf-delete"><i data-icon="trash"></i><span data-i18n="deleteAccount"></span></button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BOARD VIEW (Play / Puzzles / Analysis) ===== -->
+  <section class="view board-layout hidden" id="view-board">
+    <div id="online-wait" class="online-wait hidden" role="status"><div class="wait-card"><div class="spinner"></div><div id="online-wait-msg"></div><button class="btn btn-sec" id="online-cancel" type="button"></button></div></div>
+    <div id="online-drawbar" class="online-drawbar hidden"><span id="online-draw-msg"></span><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" id="online-draw-yes" type="button"></button><button class="btn btn-sec btn-sm" id="online-draw-no" type="button"></button></span></div>
+    <div class="board-col" id="board-col">
+      <div class="player-bar" id="bar-top">
+        <div class="player-info"><div class="avatar" id="top-av"></div><div style="min-width:0">
+          <div class="pname-row"><span class="pname" id="top-name"></span><span class="prating mono" id="top-rating"></span><span class="thinking hidden" id="thinking"><i></i><i></i><i></i></span></div>
+          <div class="captured" id="top-cap"></div></div></div>
+        <div class="clock mono dark" id="top-clock"><i data-icon="clockico" class="cl-ico"></i><span>10:00</span></div>
+      </div>
+      <div class="board-row">
+        <div class="evalbar" id="evalbar"><div class="fill" id="eval-fill"></div><div class="mid"></div><div class="lbl top mono" id="eval-top"></div><div class="lbl bot mono" id="eval-bot"></div></div>
+        <div class="board" id="board"></div>
+      </div>
+      <div class="player-bar" id="bar-bot">
+        <div class="player-info"><div class="avatar" id="bot-av"></div><div style="min-width:0">
+          <div class="pname-row"><span class="pname" id="bot-name"></span><span class="prating mono" id="bot-rating"></span></div>
+          <div class="captured" id="bot-cap"></div></div></div>
+        <div class="clock mono" id="bot-clock"><i data-icon="clockico" class="cl-ico"></i><span>10:00</span></div>
+      </div>
+    </div>
+
+    <aside class="side-panel" id="side-panel">
+      <!-- PLAY: setup -->
+      <div class="panel" id="panel-setup">
+        <div class="panel-head"><h2><i data-icon="play"></i><span data-i18n="newGame"></span></h2></div>
+        <div class="panel-body">
+          <div class="seg" id="mode-seg"><button data-mode="ai" class="active" data-i18n="vsAI"></button><button data-mode="local" data-i18n="passPlay"></button><button data-mode="online" data-i18n="online"></button></div>
+          <div id="ai-opts" style="display:flex;flex-direction:column;gap:12px">
+            <div><div class="lbl" style="margin-bottom:6px" data-i18n="chooseBot"></div><div class="grid g2" id="bot-grid"></div></div>
+            <div><div class="lbl" style="margin-bottom:6px" data-i18n="playAs"></div>
+              <div class="grid g3" id="color-grid"><button class="opt" data-color="w" data-i18n="white"></button><button class="opt sel" data-color="r" data-i18n="random"></button><button class="opt" data-color="b" data-i18n="black"></button></div></div>
+          </div>
+          <div id="local-opts" class="hidden"><label class="toggle"><span data-i18n="autoFlip"></span><input type="checkbox" id="chk-autoflip"></label></div>
+          <div id="online-opts" class="hidden">
+            <p class="online-help" data-i18n="onlineHelp"></p>
+            <div class="grid g2">
+              <button class="btn btn-sec" id="btn-friend" type="button" data-i18n="playFriend"></button>
+              <button class="btn btn-sec" id="btn-copy-link" type="button" data-i18n="copyLink"></button>
+            </div>
+            <div id="friend-link" class="friend-link mono hidden"></div>
+          </div>
+          <div class="lbl" data-i18n="timeControl"></div>
+          <div class="tc-group"><div class="tc-title"><i data-icon="bullet"></i><span data-i18n="bullet"></span></div><div class="grid g3"><button class="opt mono" data-tc="60,0">1 min</button><button class="opt mono" data-tc="120,1">2 | 1</button></div></div>
+          <div class="tc-group"><div class="tc-title"><i data-icon="blitz"></i><span data-i18n="blitz"></span></div><div class="grid g3"><button class="opt mono" data-tc="180,0">3 min</button><button class="opt mono" data-tc="180,2">3 | 2</button><button class="opt mono" data-tc="300,0">5 min</button></div></div>
+          <div class="tc-group"><div class="tc-title"><i data-icon="rapid"></i><span data-i18n="rapid"></span></div><div class="grid g3"><button class="opt mono sel" data-tc="600,0">10 min</button><button class="opt mono" data-tc="900,10">15 | 10</button><button class="opt" data-tc="0,0" data-i18n="unlimited"></button></div></div>
+          <label class="toggle" id="rated-row"><span data-i18n="rated"></span><input type="checkbox" id="chk-rated" checked></label>
+        </div>
+        <div class="panel-foot">
+          <button class="btn btn-primary btn-lg" id="btn-start"><span data-i18n="startGame"></span></button>
+          <button class="btn btn-sec btn-sm hidden" id="btn-back-game" data-i18n="backToGame"></button>
+          <div class="eng-tag" id="eng-tag"><i></i><span id="eng-tag-txt"></span></div>
+        </div>
+      </div>
+
+      <!-- PLAY / ANALYSIS: live game -->
+      <div class="panel hidden" id="panel-game">
+        <div class="panel-head" style="padding:10px 14px"><h2 id="game-title" style="font-size:1rem"></h2>
+          <button class="icon-btn" id="btn-io" data-tip="pgnfen" aria-label="PGN/FEN"><i data-icon="share"></i></button>
+          <button class="icon-btn" id="btn-flip" aria-label="Flip"><i data-icon="flip"></i></button></div>
+        <div class="opening" id="opening"><span class="eco mono" id="op-eco">—</span><span class="oname" id="op-name"></span></div>
+        <div class="chat hidden" id="chat" style="margin:8px 12px 0"></div>
+        <div id="engine-lines-wrap" class="hidden" style="padding:8px 14px;border-bottom:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span class="lbl" data-i18n="engine"></span><label class="toggle" style="padding:0;font-size:.78rem"><span data-i18n="bestArrow"></span><input type="checkbox" id="chk-bestarrow"></label></div>
+          <div class="engine-lines" id="engine-lines"></div>
+        </div>
+        <div id="review-wrap" class="hidden" style="padding:10px 12px 0"></div>
+        <div class="movelist" id="movelist"></div>
+        <div class="navbar">
+          <button class="icon-btn" id="nav-first" aria-label="First"><i data-icon="first"></i></button>
+          <button class="icon-btn" id="nav-prev" aria-label="Previous"><i data-icon="prev"></i></button>
+          <button class="icon-btn" id="nav-next" aria-label="Next"><i data-icon="next"></i></button>
+          <button class="icon-btn" id="nav-last" aria-label="Last"><i data-icon="last"></i></button>
+        </div>
+        <div class="panel-foot">
+          <div class="actions" id="play-actions">
+            <button class="btn btn-sec" id="act-takeback"><i data-icon="undo"></i><span data-i18n="takeback"></span></button>
+            <button class="btn btn-sec" id="act-hint"><i data-icon="bulb"></i><span data-i18n="hint"></span></button>
+            <button class="btn btn-sec" id="act-draw"><i data-icon="half"></i><span data-i18n="offerDraw"></span></button>
+            <button class="btn btn-sec" id="act-resign"><i data-icon="flag"></i><span data-i18n="resign"></span></button>
+          </div>
+          <div class="actions hidden" id="an-actions">
+            <button class="btn btn-sec" id="an-import"><i data-icon="upload"></i><span data-i18n="import"></span></button>
+            <button class="btn btn-sec" id="an-hint"><i data-icon="bulb"></i><span data-i18n="bestMove"></span></button>
+            <button class="btn btn-sec" id="an-undo"><i data-icon="undo"></i><span data-i18n="undo"></span></button>
+            <button class="btn btn-sec" id="an-reset"><i data-icon="reset"></i><span data-i18n="reset"></span></button>
+          </div>
+          <select class="inp hidden" id="an-openings"></select>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" style="flex:1" id="act-review"><i data-icon="star"></i><span data-i18n="gameReview"></span></button>
+            <button class="btn btn-sec" style="flex:1" id="act-new"><i data-icon="plus"></i><span data-i18n="newGame"></span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PUZZLES -->
+      <div class="panel hidden" id="panel-puzzles">
+        <div class="panel-head"><h2><i data-icon="puzzle"></i><span data-i18n="navPuzzles"></span></h2>
+          <button class="icon-btn" id="pz-flip" aria-label="Flip"><i data-icon="flip"></i></button></div>
+        <div class="panel-body">
+          <div class="stats">
+            <div class="stat"><div class="sv mono" id="pz-rating" style="color:#f7a531">1200</div><div class="sl" data-i18n="puzzleRating"></div></div>
+            <div class="stat"><div class="sv mono" id="pz-streak" style="color:var(--green)">0</div><div class="sl" data-i18n="streak"></div></div>
+            <div class="stat"><div class="sv mono" id="pz-solved">0</div><div class="sl" data-i18n="solved"></div></div>
+          </div>
+          <div class="puz-status" id="pz-status"><div class="ps-ico" id="pz-ico"></div><div><div class="ps-t" id="pz-title"></div><div class="ps-s" id="pz-sub"></div></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)" class="ltr"><span id="pz-theme"></span><span class="mono" id="pz-info"></span></div>
+          <div><div class="lbl" style="margin-bottom:6px" data-i18n="theme"></div>
+            <select class="inp" id="pz-filter"><option value="all" data-i18n="allThemes"></option><option value="mate1" data-i18n="th_mate1"></option><option value="mate2" data-i18n="th_mate2"></option><option value="fork" data-i18n="th_fork"></option><option value="pin" data-i18n="th_pin"></option><option value="discovered" data-i18n="th_discovered"></option></select></div>
+        </div>
+        <div class="panel-foot">
+          <div class="grid g3">
+            <button class="btn btn-sec" id="pz-hint"><i data-icon="bulb"></i><span data-i18n="hint"></span></button>
+            <button class="btn btn-sec" id="pz-retry"><i data-icon="reset"></i><span data-i18n="retry"></span></button>
+            <button class="btn btn-sec" id="pz-solution"><i data-icon="eye"></i><span data-i18n="solution"></span></button>
+          </div>
+          <button class="btn btn-primary btn-lg" id="pz-next"><span data-i18n="nextPuzzle"></span></button>
+        </div>
+      </div>
+    </aside>
+  </section>
+</div>
+
+<!-- ===== Mobile bottom nav ===== -->
+<nav class="bottomnav" id="bottomnav">
+  <button data-nav="home"><i data-icon="home"></i><span data-i18n="navHome"></span></button>
+  <button data-nav="play"><i data-icon="play"></i><span data-i18n="navPlay"></span></button>
+  <button data-nav="puzzles"><i data-icon="puzzle"></i><span data-i18n="navPuzzles"></span></button>
+  <button data-nav="analysis"><i data-icon="analysis"></i><span data-i18n="navAnalysis"></span></button>
+</nav>
+
+<!-- ===== Modals ===== -->
+<div class="modal-bg hidden" id="modal-gameover"><div class="modal">
+  <button class="x-btn" style="position:absolute;top:8px;right:8px;z-index:2" data-close="modal-gameover">✕</button>
+  <div class="go-hero"><div class="ico" id="go-ico">🏆</div><h3 id="go-title"></h3><p id="go-reason"></p></div>
+  <div class="modal-body">
+    <div class="go-elo mono hidden" id="go-elo"></div>
+    <button class="btn btn-primary btn-lg" id="go-review"><i data-icon="star"></i><span data-i18n="gameReview"></span></button>
+    <div class="grid g2"><button class="btn btn-sec" id="go-rematch" data-i18n="rematch"></button><button class="btn btn-sec" id="go-new" data-i18n="newGame"></button></div>
+  </div></div></div>
+
+<div class="modal-bg hidden" id="modal-confirm"><div class="modal">
+  <div class="modal-head"><h3 id="cf-title"></h3></div>
+  <div class="modal-body"><div id="cf-msg" style="color:var(--muted)"></div></div>
+  <div class="modal-foot"><button class="btn btn-sec" id="cf-no"></button><button class="btn btn-primary" id="cf-yes" style="font-size:.95rem"></button></div></div></div>
+
+<div class="modal-bg hidden" id="modal-io"><div class="modal wide">
+  <div class="modal-head"><h3 data-i18n="pgnFen"></h3><button class="x-btn" data-close="modal-io">✕</button></div>
+  <div class="modal-body">
+    <div class="seg" id="io-seg"><button data-io="export" class="active" data-i18n="export"></button><button data-io="import" data-i18n="import"></button></div>
+    <div id="io-export" style="display:flex;flex-direction:column;gap:10px">
+      <div class="lbl">FEN</div>
+      <div style="display:flex;gap:6px"><input class="inp mono" id="io-fen" readonly><button class="btn btn-sec btn-sm" id="io-copy-fen" data-i18n="copy"></button></div>
+      <div class="lbl">PGN</div>
+      <textarea class="inp" id="io-pgn" rows="8" readonly></textarea>
+      <div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn btn-sec btn-sm" id="io-copy-pgn" data-i18n="copyPgn"></button><button class="btn btn-sec btn-sm" id="io-dl-pgn" data-i18n="download"></button></div>
+    </div>
+    <div id="io-import" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:.85rem;color:var(--muted)" data-i18n="importHelp"></div>
+      <textarea class="inp" id="io-input" rows="8" placeholder="1. e4 e5 2. Nf3 Nc6 …  /  rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"></textarea>
+      <div class="err" id="io-err"></div>
+      <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap"><button class="btn btn-sec" id="io-load-play" data-i18n="playFromHere"></button><button class="btn btn-primary" style="font-size:.95rem" id="io-load" data-i18n="loadAnalysis"></button></div>
+    </div>
+  </div></div></div>
+
+<div class="modal-bg hidden" id="modal-settings"><div class="modal wide">
+  <div class="modal-head"><h3 data-i18n="navSettings"></h3><button class="x-btn" data-close="modal-settings">✕</button></div>
+  <div class="modal-body">
+    <div class="lbl" data-i18n="profileName"></div>
+    <div style="display:flex;gap:6px"><input class="inp" id="set-name" maxlength="24"><button class="btn btn-primary btn-sm" id="set-name-save" data-i18n="save"></button></div>
+    <div class="lbl" data-i18n="boardTheme"></div><div class="grid g3" id="theme-grid"></div>
+    <div class="lbl" data-i18n="pieceSet"></div><div class="grid g2" id="pieceset-grid"></div>
+    <label class="toggle"><span data-i18n="optCoords"></span><input type="checkbox" id="opt-coords"></label>
+    <label class="toggle"><span data-i18n="optLegal"></span><input type="checkbox" id="opt-legal"></label>
+    <label class="toggle"><span data-i18n="optEval"></span><input type="checkbox" id="opt-eval"></label>
+    <label class="toggle"><span data-i18n="optAnim"></span><input type="checkbox" id="opt-anim"></label>
+    <label class="toggle"><span data-i18n="optPremove"></span><input type="checkbox" id="opt-premove"></label>
+    <label class="toggle"><span data-i18n="optAutoQ"></span><input type="checkbox" id="opt-autoq"></label>
+    <label class="toggle"><span data-i18n="optSound"></span><input type="checkbox" id="opt-sound"></label>
+    <div style="font-size:.78rem;color:var(--dim)" data-i18n="annotHelp"></div>
+    <button class="btn btn-sec" id="set-reset" style="color:#f87171"><i data-icon="trash"></i><span data-i18n="resetProgress"></span></button>
+  </div></div></div>
+
+<!-- Account switcher -->
+<div class="modal-bg hidden" id="modal-accounts"><div class="modal">
+  <div class="modal-head"><h3 data-i18n="accounts"></h3><button class="x-btn" data-close="modal-accounts">✕</button></div>
+  <div class="modal-body">
+    <div class="note"><i data-icon="device"></i><span data-i18n="deviceOnly"></span></div>
+    <div class="storage-warn hidden" id="ac-warn"><i data-icon="warn"></i><span data-i18n="storageWarn"></span></div>
+    <div class="acct-list" id="acct-list"></div>
+  </div>
+  <div class="modal-foot acct-foot">
+    <button class="btn btn-sec" id="ac-profile"><i data-icon="user"></i><span data-i18n="profile"></span></button>
+    <button class="btn btn-sec" id="ac-login"><i data-icon="login"></i><span data-i18n="logIn"></span></button>
+    <button class="btn btn-primary" id="ac-signup" style="font-size:.95rem"><i data-icon="userplus"></i><span data-i18n="signUp"></span></button>
+    <button class="btn btn-sec" id="ac-logout"><i data-icon="logout"></i><span data-i18n="logOut"></span></button>
+  </div></div></div>
+
+<!-- Log in / Sign up / Import -->
+<div class="modal-bg hidden" id="modal-auth"><div class="modal">
+  <div class="modal-head"><h3 id="au-title"></h3><button class="x-btn" data-close="modal-auth">✕</button></div>
+  <div class="modal-body">
+    <div class="seg" id="au-seg"><button data-au="login" class="active" data-i18n="logIn"></button><button data-au="signup" data-i18n="signUp"></button><button data-au="import" data-i18n="importData"></button></div>
+    <div class="note"><i data-icon="device"></i><span data-i18n="deviceOnly"></span></div>
+    <div class="storage-warn hidden" id="au-warn"><i data-icon="warn"></i><span data-i18n="storageWarn"></span></div>
+    <form class="au-form" id="au-login" autocomplete="on" novalidate>
+      <label class="fld"><span data-i18n="username"></span><input class="inp ltr-inp" id="li-user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20"></label>
+      <label class="fld"><span data-i18n="password"></span><input class="inp" type="password" id="li-pass" name="password" autocomplete="current-password" maxlength="128"></label>
+      <label class="toggle"><span data-i18n="rememberMe"></span><input type="checkbox" id="li-remember" checked></label>
+      <div class="err" id="li-err" role="alert"></div>
+      <button class="btn btn-primary btn-lg" type="submit" id="li-btn"><span data-i18n="logIn"></span></button>
+      <div class="au-links"><button type="button" class="link" data-au-go="signup" data-i18n="noAccount"></button><button type="button" class="link" id="au-guest" data-i18n="continueGuest"></button></div>
+    </form>
+    <form class="au-form hidden" id="au-signup" autocomplete="on" novalidate>
+      <label class="fld"><span data-i18n="username"></span><input class="inp ltr-inp" id="su-user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20"><small data-i18n="userRules"></small></label>
+      <label class="fld"><span data-i18n="displayNameOpt"></span><input class="inp" id="su-name" autocomplete="nickname" maxlength="24"></label>
+      <label class="fld"><span data-i18n="password"></span><input class="inp" type="password" id="su-pass" autocomplete="new-password" maxlength="128"><small data-i18n="pwRules"></small></label>
+      <label class="fld"><span data-i18n="confirmPassword"></span><input class="inp" type="password" id="su-pass2" autocomplete="new-password" maxlength="128"></label>
+      <div class="fld"><span data-i18n="avatar"></span><div class="av-grid" id="su-av-grid"></div></div>
+      <label class="toggle"><span data-i18n="rememberMe"></span><input type="checkbox" id="su-remember" checked></label>
+      <label class="toggle hidden" id="su-adopt-row"><span data-i18n="adoptGuest"></span><input type="checkbox" id="su-adopt"></label>
+      <div class="err" id="su-err" role="alert"></div>
+      <button class="btn btn-primary btn-lg" type="submit" id="su-btn"><span data-i18n="createAccount"></span></button>
+      <div class="au-links"><button type="button" class="link" data-au-go="login" data-i18n="haveAccount"></button></div>
+    </form>
+    <form class="au-form hidden" id="au-import" novalidate>
+      <div style="font-size:.85rem;color:var(--muted)" data-i18n="importHelpAcct"></div>
+      <input type="file" class="inp" id="im-file" accept="application/json,.json">
+      <textarea class="inp" id="im-text" rows="4" data-i18n-ph="importPaste"></textarea>
+      <label class="fld"><span data-i18n="passwordOfFile"></span><input class="inp" type="password" id="im-pass" autocomplete="current-password" maxlength="128"></label>
+      <div class="err" id="im-err" role="alert"></div>
+      <button class="btn btn-primary btn-lg" type="submit" id="im-btn"><span data-i18n="importData"></span></button>
+    </form>
+  </div></div></div>
+
+<!-- Password prompt (delete account, etc.) -->
+<div class="modal-bg hidden" id="modal-pw"><div class="modal">
+  <div class="modal-head"><h3 id="pw-title"></h3></div>
+  <form class="modal-body" id="pw-form" novalidate>
+    <div id="pw-msg" style="color:var(--muted)"></div>
+    <input class="inp" type="password" id="pw-input" autocomplete="current-password" data-i18n-ph="password" maxlength="128">
+    <div class="err" id="pw-err" role="alert"></div>
+    <div class="modal-foot" style="padding:0"><button type="button" class="btn btn-sec" id="pw-cancel" data-i18n="cancel"></button><button type="submit" class="btn btn-primary danger-primary" id="pw-ok" style="font-size:.95rem"></button></div>
+  </form></div></div>
+
+<div id="toasts"></div>
+
+<script src="config.js"></script>
+<script src="vendor/chess/chess.js"></script>
+<script src="data/pieces_data.js"></script>
+<script src="data/openings_data.js"></script>
+<script src="data/puzzles_data.js"></script>
+<script src="js/bundle.js"></script>
+</body>
+</html>
