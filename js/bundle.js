@@ -1196,7 +1196,7 @@ function makeCloudApi(cfg) {
       let json = null; try { json = text ? JSON.parse(text) : null; } catch (_) { json = null; }
       if (!res.ok) {
         const msg = (json && (json.message || json.msg || json.error)) || ('HTTP ' + res.status);
-        const err = new Error(String(msg)); err.status = res.status; throw err;
+        const err = new Error(String(msg)); err.status = res.status; err.code = json && (json.code || ''); throw err;
       }
       return json;
     },
@@ -3972,7 +3972,10 @@ Object.assign(App, {
         tr.cells[1].textContent = Glicko2.show(row);
         if (tr.cells[2]) tr.cells[2].textContent = Glicko2.provisional(row) ? '?' : String(Math.round(row.peak));
       });
-    } catch (_) {
+    } catch (e) {
+      const blob = String((e && e.code) || '') + ' ' + String((e && e.message) || '');
+      const denied = e && (e.status === 401 || e.status === 403 || blob.indexOf('42501') >= 0 || /permission denied/i.test(blob));
+      if (denied) { note.classList.add('hidden'); return; }
       note.textContent = t('ratingServerPending');
       note.classList.remove('hidden');
     }

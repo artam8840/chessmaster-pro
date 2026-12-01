@@ -36,6 +36,8 @@ create policy player_ratings_read on public.player_ratings for select using (tru
 drop policy if exists rating_history_read on public.rating_history;
 create policy rating_history_read on public.rating_history for select using (true);
 -- No insert, update, or delete policy: anon and authenticated clients cannot write.
+-- Newer projects do not grant table privileges automatically. RLS still applies on top of this.
+grant select on public.player_ratings, public.rating_history to anon, authenticated;
 
 alter table public.online_games add column if not exists pgn text not null default '';
 
@@ -214,3 +216,8 @@ begin
   return g;
 end;
 $$;
+
+-- Clients call play_move, fetch_game, and the other game RPCs. Those are granted in schema.sql.
+-- chess_apply and cm_finish run only inside those security-definer functions, so they stay revoked.
+revoke all on function public.cm_finish(uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.cm_keep_server_ratings() from public, anon, authenticated;

@@ -166,7 +166,7 @@ function makeCloudApi(cfg) {
       let json = null; try { json = text ? JSON.parse(text) : null; } catch (_) { json = null; }
       if (!res.ok) {
         const msg = (json && (json.message || json.msg || json.error)) || ('HTTP ' + res.status);
-        const err = new Error(String(msg)); err.status = res.status; throw err;
+        const err = new Error(String(msg)); err.status = res.status; err.code = json && (json.code || ''); throw err;
       }
       return json;
     },

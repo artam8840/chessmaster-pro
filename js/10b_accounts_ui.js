@@ -225,7 +225,10 @@ Object.assign(App, {
         tr.cells[1].textContent = Glicko2.show(row);
         if (tr.cells[2]) tr.cells[2].textContent = Glicko2.provisional(row) ? '?' : String(Math.round(row.peak));
       });
-    } catch (_) {
+    } catch (e) {
+      const blob = String((e && e.code) || '') + ' ' + String((e && e.message) || '');
+      const denied = e && (e.status === 401 || e.status === 403 || blob.indexOf('42501') >= 0 || /permission denied/i.test(blob));
+      if (denied) { note.classList.add('hidden'); return; }
       note.textContent = t('ratingServerPending');
       note.classList.remove('hidden');
     }
